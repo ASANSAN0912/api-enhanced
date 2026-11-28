@@ -6067,7 +6067,7 @@ function bvWire() {
     const act = t.closest('[data-act]');
     if (act) {
       const a = act.dataset.act;
-      if (a === 'login') { const m = $('loginModal'); if (m) m.classList.add('visible'); }
+      if (a === 'login') { openLoginModal(); }
       if (a === 'logout') { $('logoutBtn').click(); }
       return;
     }
