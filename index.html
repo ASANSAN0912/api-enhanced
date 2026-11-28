@@ -1234,7 +1234,22 @@
     font-size:11.5px; line-height:1.42; color:rgba(255,255,255,.86);
   }
 
-  /* ==================== 3D 视口：专辑墙（拼贴墙） ==================== */
+  /* 磨砂卡尺寸统一：所有卡片固定同一尺寸，行内不压缩 */
+  .bv-tile{ flex:0 0 250px !important; width:250px !important; height:352px !important; }
+  .bv-fcard{ flex:0 0 196px !important; width:196px !important; height:258px !important; }
+  .bv-tile .ov, .bv-fcard .ft{ box-sizing:border-box; }  /* 磨砂框统一尺寸：文字块固定高度，标题长短不影响卡片尺寸 */
+  .bv-fcard{ box-sizing:border-box; }
+  .bv-fcard .ft{
+    box-sizing:border-box;
+    height:74px !important;
+    max-height:74px !important;
+    overflow:hidden !important;
+  }
+  .bv-tile .ov{
+    box-sizing:border-box;
+    height:96px !important;
+    overflow:hidden !important;
+  }  /* ==================== 3D 视口：专辑墙（拼贴墙） ==================== */
   #dvWall{
     position:absolute; inset:0; z-index:20; display:none;
     flex-direction:column; background:#0d1016;
@@ -6019,12 +6034,12 @@ async function bvLoadHome2() {
 
     box.innerHTML = '<div class="bv-h1">主页</div>' +
       '<div class="bv-sec2"><span class="t">推荐</span></div><div class="bv-frow">' + frow + '</div>' +
-            (tiles ? '<div class="bv-sec2"><span class="t">专属精选推荐</span></div><div class="bv-row">' + tiles + '</div>' : '') +
+
       (cells ? '<div class="bv-sec2"><span class="t">最近播放的专辑</span><span class="m">' + recentAlbums.length + ' 张</span></div><div class="bv-row">' + cells + '</div>' : '') +
       (albumCells ? '<div class="bv-sec2"><span class="t">本周新发行</span></div><div class="bv-row">' + albumCells + '</div>' : '') +
       (rcCards ? '<div class="bv-sec2"><span class="t">每日推荐歌单</span></div><div class="bv-row">' + rcCards + '</div>' : '') +
       (subCells ? '<div class="bv-sec2"><span class="t">我的收藏专辑</span></div><div class="bv-row">' + subCells + '</div>' : '') +
-      (!tiles && !cells && !albumCells ? '<div class="bv-hint">暂时没有内容</div>' : '');
+      (!cells && !albumCells ? '<div class="bv-hint">暂时没有内容</div>' : '');
     bvState.homeLoaded2 = true;
     // 主动预载全部封面，避免打开时逐张闪出来
     try {
