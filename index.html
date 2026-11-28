@@ -243,7 +243,8 @@
   #progressFill{ height:100%;width:0%; background:linear-gradient(90deg,#4f9bff,#8ec5ff); border-radius:2px; transition:width .12s linear;}
   .time-label{ flex:0 0 auto;color:#8ea4c8;font-size:10px; font-variant-numeric:tabular-nums;min-width:64px;text-align:right;}
 
-  /* 登录弹窗 */
+  /* 登录按钮：确保不被透明层拦截 */
+  #openLoginBtn{ position:relative; z-index:3; }  /* 登录弹窗 */
   #loginModal{
     position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
     background:rgba(0,0,0,.6); backdrop-filter:blur(4px);
@@ -3988,10 +3989,20 @@ function openLoginModal() {
   startQrLogin();
 }
 $('openLoginBtn').addEventListener('click', openLoginModal);
-// 兜底：无论按钮如何被遮挡/重绑，点到它都能打开
+// 兜底 1：事件冒泡到按钮本身
 document.addEventListener('click', function (e) {
   const t = e.target;
   if (t && t.closest && t.closest('#openLoginBtn')) openLoginModal();
+}, true);
+// 兜底 2：按坐标命中（按钮被透明层盖住时也能生效）
+document.addEventListener('pointerdown', function (e) {
+  const b = $('openLoginBtn');
+  if (!b || b.style.display === 'none') return;
+  const r = b.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+    openLoginModal();
+  }
 }, true);
 
 $('closeLoginBtn').addEventListener('click', () => {
