@@ -4048,15 +4048,11 @@ function pvLoop() {
 function pvSetOn(on) {
   pvOn = !!on;
   try { localStorage.setItem('ncm_pv_mode', pvOn ? '1' : '0'); } catch (e) {}
-  pvTuneBind();
-  // 启动时不要盖黑层（还没播放）：只更新按钮状态，播放时由 pvMaybeLoad 打开层
-  if (pvOn) { const pb0 = pvModeBtn; if (pb0) pb0.classList.add('on'); }
-  const layer = $('pvLayer'), btn = $('pvModeBtn');
-  if (layer) layer.classList.toggle('show', pvOn);
-  if (btn) {
-    btn.classList.toggle('on', pvOn);
-    btn.title = pvOn ? '关闭 PV 歌词画面（P）' : '打开 PV 歌词画面（P）';
-  }
+  PV_TUNE.on = pvOn;
+  pvTuneSave();
+  // 统一走 pvShowLayer：它同时管理 #pvLayer 显隐、按钮状态和 body.pv-on
+  // （body.pv-on 决定旧歌词层是否隐藏，关 PV 时必须移除，否则歌词看不到）
+  pvShowLayer(pvOn);
   if (pvOn) {
     pvEnsureFrame();
     try { pvFrameEl.contentWindow.postMessage({ type: 'pv-resize', w: innerWidth, h: innerHeight }, '*'); } catch (e) {}
@@ -4087,8 +4083,15 @@ function pvSetOn(on) {
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.key === 'p' || e.key === 'P') pvSetOn(!pvOn);
   });
-  document.body.classList.toggle('pv-on', pvOn);
-  pvShowLayer(pvOn);
+  pvTuneBind();
+  // 启动时还没播放：不铺黑层，只同步按钮和设置里的勾选框
+  const pb0 = $('pvModeBtn');
+  if (pb0) pb0.classList.toggle('on', pvOn);
+  document.body.classList.remove('pv-on');
+  const pvLayerStart = $('pvLayer');
+  if (pvLayerStart) pvLayerStart.classList.remove('show');
+  const pvEnStart = $('pvEnable');
+  if (pvEnStart) pvEnStart.checked = pvOn;
 })();
 const PLAY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
