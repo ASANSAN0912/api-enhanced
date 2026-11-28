@@ -3464,16 +3464,27 @@ function lockRemainText() {
         不是「每次随机换 IP」——它只影响那一行 if (!options.randomCNIP) 的判断。）
    2) 登录相关接口和其它接口全部走这里，保证同一个会话自始至终同一个出口 IP、同一套 Cookie。
 */
-/* 后端缺接口时的降级路径（自检确认缺失的三个） */
+/* 后端缺接口时的备用路径。
+   注意：候选会“优先调用”，即先打可用的那条，避免控制台出现 404 噪音。
+   经自检确认：/personalized/playlist、/personal/fm、/register/anonimous 在你后端上是 404。 */
 const API_FALLBACKS = {
   '/personalized/playlist': ['/personalized', '/top/playlist'],
   '/personal/fm': ['/personal_fm', '/personalized/newsong'],
   '/register/anonimous': ['/login/anonimous'],
 };
+/* 这些请求直接先用备用路径（已知首选路由会 404） */
+const API_PREFER = {
+  '/personalized/playlist': ['/personalized', '/top/playlist'],
+  '/personal/fm': ['/personal_fm'],
+  '/register/anonimous': ['/login/anonimous'],
+};
 
 async function requestAPI(endpoint, params = {}, opt = {}) {
   const retries = opt.retry === undefined ? 1 : opt.retry;
-  const candidates = [endpoint].concat(API_FALLBACKS[endpoint] || []);
+  const preferred = API_PREFER[endpoint];
+  const candidates = preferred
+    ? preferred.concat([endpoint])
+    : [endpoint].concat(API_FALLBACKS[endpoint] || []);
   let lastErr = null;
 
   for (let ci = 0; ci < candidates.length; ci++) {
@@ -3497,13 +3508,13 @@ async function requestAPI(endpoint, params = {}, opt = {}) {
         lastRequestUrl = url.toString();
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const tid = ctrl ? setTimeout(function () { ctrl.abort(); }, 9000) : null;
-        let res;
+        let res, text;
         try {
           res = await fetch(lastRequestUrl, Object.assign({}, API_FETCH_INIT, ctrl ? { signal: ctrl.signal } : {}));
+          text = await res.text();          // 读取 body 也在超时保护内
         } finally {
           if (tid) clearTimeout(tid);
         }
-        const text = await res.text();
         if (!res.ok || !text) {
           lastErr = new Error(`HTTP ${res.status} @ ${ep}`);
           lastErr.httpStatus = res.status;
@@ -3951,6 +3962,7 @@ async function startQrLogin() {
   if (loginBusy) return;
   if (riskLockedUntil() > Date.now()) { showRiskBox(''); return; }
   loginBusy = true;
+  probeGuestLogin();
 
   // 隔离会话：先摘掉旧 Cookie，避免扫码 key 绑到旧账号上
   const savedCookie = currentCookie;
@@ -3961,13 +3973,22 @@ async function startQrLogin() {
   const riskBox = $('riskBox');
   if (riskBox) riskBox.style.display = 'none';
   qrContainer.innerHTML = '<div style="color:#333; font-size:12px; text-align:center;">正在加载...</div>';
-  qrStatus.textContent = '正在获取二维码...';
+  qrStatus.textContent = '正在获取二维码…（0/3 连接后端）';
+  const qrWatchdog = setTimeout(function () {
+    if (qrStatus && /正在获取二维码/.test(qrStatus.textContent)) {
+      qrStatus.textContent = '超时：后端 15 秒无响应';
+      qrContainer.innerHTML = '<div style="color:#333;font-size:12px;text-align:center;cursor:pointer;padding:18px 4px" onclick="startQrLogin()">点击重试</div>';
+      loginBusy = false;
+    }
+  }, 15000);
 
   try {
+    qrStatus.textContent = '正在获取二维码…（1/3 key）';
     const keyData = await requestAPI('/login/qr/key', {}, { retry: 1 });
     const key = keyData && keyData.data && keyData.data.unikey;
     if (!key) throw new Error('没有拿到 unikey');
 
+    qrStatus.textContent = '正在获取二维码…（2/3 图片）';
     const qrData = await requestAPI('/login/qr/create', { key, qrimg: 'true' }, { retry: 1 });
     let qrimg = (qrData && (qrData.data || qrData) && (qrData.data || qrData).qrimg) || '';
     let qrurl = (qrData && (qrData.data || qrData) && ((qrData.data || qrData).qrurl || (qrData.data || qrData).qrcode)) || '';
@@ -3989,6 +4010,7 @@ async function startQrLogin() {
     }
 
     qrContainer.innerHTML = `<img src="${qrimg}" alt="QR Code" style="width:180px;height:180px;image-rendering:pixelated">`;
+    clearTimeout(qrWatchdog);
     qrStatus.textContent = '请使用网易云音乐App扫码';
     loginBusy = false;
 
@@ -4066,7 +4088,19 @@ async function startQrLogin() {
   }
 }
 
-$('guestLoginBtn').addEventListener('click', async () => {
+/* 探测后端是否支持游客登录；不支持就把按钮藏起来，避免看到 404 红字 */
+async function probeGuestLogin() {
+  const btn = $('guestLoginBtn');
+  if (!btn || btn.dataset.probed === '1') return;
+  btn.dataset.probed = '1';
+  try {
+    const d = await requestAPI('/register/anonimous', {}, { retry: 0 });
+    const ok = !!(d && (d.code === 200 || (d.data && d.data.code === 200)));
+    if (!ok) { btn.style.display = 'none'; }
+  } catch (e) {
+    if (e && (e.httpStatus === 404)) btn.style.display = 'none';
+  }
+}$('guestLoginBtn').addEventListener('click', async () => {
   const qrStatus = $('qrStatus');
   qrStatus.textContent = '正在申请匿名 Cookie…';
   try {
