@@ -779,7 +779,9 @@
   #discBtnTop:hover{color:#fff;transform:translateX(-50%) translateY(2px)}
   #discBtnTop:active{transform:translateX(-50%) translateY(3px) scale(.93)}
   /* 大视口打开时隐藏顶部的 3D 选歌箭头（避免叠在大视口上方） */
-  body.big-view #discBtnTop{ opacity:0 !important; pointer-events:none !important; }  body.disc-mode #discBtnTop{display:none!important}
+  /* 仅在大视口「完全展开」时隐藏 3D 箭头；收起(minimized)或退出后都恢复显示 */
+  body.big-view:not(:has(#bigView.minimized)) #discBtnTop{ opacity:0 !important; pointer-events:none !important; }
+  body.big-view:has(#bigView.minimized) #discBtnTop{ opacity:1 !important; pointer-events:auto !important; }  body.disc-mode #discBtnTop{display:none!important}
   body.disc-mode{background:#fff}
   body.disc-mode #c,
   body.disc-mode #ui,
@@ -1907,6 +1909,7 @@
       <button id="bvSearchBtn" type="button">搜索</button>
     </div>
     <div class="bv-user" id="bvUser"></div>
+
     <button id="bvMinBtn" type="button" title="收起大视口" aria-label="收起大视口">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="2" y1="6" x2="10" y2="6"/></svg>
     </button>
