@@ -1559,6 +1559,45 @@
       height: calc(100dvh - 16px) !important;
       max-height: calc(100dvh - 16px) !important;
     }
+  }  /* ==================== 窄窗口紧凑布局（<=760px 视口） ==================== */
+  @media (max-width: 760px){
+    #bigView{
+      width:calc(100vw - 8px) !important;
+      max-width:calc(100vw - 8px) !important;
+      height:calc(100dvh - 8px) !important;
+      max-height:calc(100dvh - 8px) !important;
+      border-radius:12px !important;
+    }
+    .bv-head{ padding:8px 10px !important; gap:8px !important; flex-wrap:wrap !important; }
+    .bv-logo{ display:none !important; }
+    .bv-search{ min-width:0 !important; }
+    .bv-search input{ padding:6px 12px !important; font-size:12px !important; }
+    .bv-search button{ padding:6px 12px !important; font-size:12px !important; }
+    .bv-user{ max-width:none !important; }
+    .bv-user .user-avatar{ width:26px !important; height:26px !important; }
+    .bv-body{ flex-direction:column !important; }
+    /* 左侧导航改成横向滚动条 */
+    .bv-side{
+      width:100% !important; display:flex !important; flex-wrap:nowrap !important; align-items:center !important;
+      gap:6px !important; padding:6px 8px !important; overflow-x:auto !important; overflow-y:hidden !important;
+      border-right:0 !important; border-bottom:1px solid rgba(20,32,48,.08) !important;
+      -webkit-overflow-scrolling:touch;
+    }
+    .bv-side-title{ display:none !important; }
+    .bv-nav{ width:auto !important; flex:0 0 auto !important; white-space:nowrap !important;
+      padding:6px 10px !important; margin:0 !important; font-size:12px !important; }
+    #bvPlaylistBox{ display:none !important; }
+    .bv-main-head{ padding:8px 12px 4px !important; }
+    #bvMainTitle{ font-size:16px !important; }
+    .bv-list{ padding:0 10px 12px !important; }
+    .bv-row{ gap:8px !important; padding:6px 6px !important; }
+    .bv-row .al{ display:none !important; }
+    .bv-row img{ width:38px !important; height:38px !important; }
+    .bv-foot{ padding:6px 8px !important; gap:8px !important; }
+    .bv-fmeta{ width:auto !important; max-width:40% !important; }
+    #bvLyric{ display:none !important; }
+    .bv-btn{ width:28px !important; height:28px !important; }
+    .bv-prog{ min-width:50px !important; }
   }  @media (max-height:560px){
     #bigView{ height:calc(100dvh - 10px) !important; max-height:calc(100dvh - 10px) !important; }
     .bv-foot{ padding-top:4px !important; padding-bottom:4px !important; }
@@ -5408,7 +5447,7 @@ function syncViewSeg() {
   if (!big) { bvState.homeLoaded2 = false; }   // 下次打开重新获取首页数据
   if (!big && typeof bvHideSettings === 'function') bvHideSettings();
   if (rb) rb.classList.toggle('visible', !big);   // 小视口删除后：不在大视口时入口常驻
-  if (big) { bvInit(); setTimeout(clampBigView, 80); setTimeout(clampBigView, 400); }
+  if (big) { bvInit(); [80, 300, 800, 1500].forEach(function (ms) { setTimeout(clampBigView, ms); }); }
 }
 
 /* 大视口收起 / 展开（和小视口一样的隐藏行为） */
@@ -6082,6 +6121,18 @@ function clampBigView() {
   b.style.transform = 'none';
 }
 window.addEventListener('resize', function () { setTimeout(clampBigView, 60); });
+// 尺寸变化（切 tab、展开设置、内容加载）都重新居中
+(function () {
+  const b = $('bigView');
+  if (!b || !window.ResizeObserver) return;
+  let tid = null;
+  try {
+    new ResizeObserver(function () {
+      if (tid) clearTimeout(tid);
+      tid = setTimeout(clampBigView, 40);
+    }).observe(b);
+  } catch (e) { /* 忽略 */ }
+})();
 window.addEventListener('orientationchange', function () { setTimeout(clampBigView, 120); });
 setTimeout(clampBigView, 300);function bvWire() {
   const root = $('bigView');
