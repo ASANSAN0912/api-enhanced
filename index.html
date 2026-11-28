@@ -257,7 +257,7 @@
     box-shadow:0 10px 40px rgba(0,0,0,.6);
   }
   .modal-title{font-size:16px;font-weight:600;color:#fff;}
-  .qr-container{
+  #qrContainer img{ max-width:100%; height:auto; display:block; margin:0 auto; }\n  .qr-container{
     width:160px;height:160px;background:#fff;border-radius:8px;padding:8px;
     display:flex;align-items:center;justify-content:center;
   }
@@ -3986,6 +3986,9 @@ function openLoginModal() {
   modal.classList.add('visible');
   if (currentCookie && currentUser) { $('qrStatus').textContent = '当前已登录：' + currentUser.nickname; return; }
   if (riskLockedUntil() > Date.now()) { $('qrStatus').textContent = '风控冷却中'; showRiskBox(''); return; }
+  // 已经打开过就强制重来一次（避免上次流程卡死导致永远“正在加载”）
+  loginBusy = false;
+  clearInterval(qrTimer);
   startQrLogin();
 }
 $('openLoginBtn').addEventListener('click', openLoginModal);
@@ -4008,13 +4011,22 @@ document.addEventListener('pointerdown', function (e) {
 $('closeLoginBtn').addEventListener('click', () => {
   $('loginModal').classList.remove('visible');
   clearInterval(qrTimer);
+  loginBusy = false;
+});
+// 点遮罩空白处也能关闭弹窗，方便重新打开重试
+$('loginModal').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'loginModal') {
+    $('loginModal').classList.remove('visible');
+    clearInterval(qrTimer);
+    loginBusy = false;
+  }
 });
 
 let loginBusy = false;
 
 async function startQrLogin() {
   clearInterval(qrTimer);
-  if (loginBusy) return;
+  if (loginBusy) { loginBusy = false; }   // 强制重来，避免卡死
   if (riskLockedUntil() > Date.now()) { showRiskBox(''); return; }
   loginBusy = true;
   probeGuestLogin();
