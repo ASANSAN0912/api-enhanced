@@ -1551,7 +1551,15 @@
     }
     .bv-main-head{ padding-top:8px !important; padding-bottom:4px !important; }
   }
-  @media (max-height:560px){
+  /* 极窄窗口兜底：宽度不小于 260px，高度不超过视口 */
+  @media (max-width: 520px){
+    #bigView{
+      width: calc(100vw - 16px) !important;
+      max-width: calc(100vw - 16px) !important;
+      height: calc(100dvh - 16px) !important;
+      max-height: calc(100dvh - 16px) !important;
+    }
+  }  @media (max-height:560px){
     #bigView{ height:calc(100dvh - 10px) !important; max-height:calc(100dvh - 10px) !important; }
     .bv-foot{ padding-top:4px !important; padding-bottom:4px !important; }
   }</style>
@@ -6062,17 +6070,16 @@ function bvOnNav(kind) {
 function clampBigView() {
   const b = $('bigView');
   if (!b || !b.classList.contains('show')) return;
-  b.style.transform = 'translate(-50%,-50%)';
-  const r = b.getBoundingClientRect();
+  // 直接按像素居中定位（不用百分比 transform，避免 vh/% 在 Electron 缩放下的偏差）
+  const w = b.offsetWidth, h = b.offsetHeight;
   const pad = 8;
-  let dx = 0, dy = 0;
-  if (r.top < pad) dy += pad - r.top;
-  if (r.bottom > window.innerHeight - pad) dy -= r.bottom - (window.innerHeight - pad);
-  if (r.left < pad) dx += pad - r.left;
-  if (r.right > window.innerWidth - pad) dx -= r.right - (window.innerWidth - pad);
-  if (dx || dy) {
-    b.style.transform = 'translate(calc(-50% + ' + dx.toFixed(0) + 'px), calc(-50% + ' + dy.toFixed(0) + 'px))';
-  }
+  const maxLeft = Math.max(pad, window.innerWidth - w - pad);
+  const maxTop = Math.max(pad, window.innerHeight - h - pad);
+  const left = Math.min(maxLeft, Math.max(pad, Math.round((window.innerWidth - w) / 2)));
+  const top = Math.min(maxTop, Math.max(pad, Math.round((window.innerHeight - h) / 2)));
+  b.style.left = left + 'px';
+  b.style.top = top + 'px';
+  b.style.transform = 'none';
 }
 window.addEventListener('resize', function () { setTimeout(clampBigView, 60); });
 window.addEventListener('orientationchange', function () { setTimeout(clampBigView, 120); });
