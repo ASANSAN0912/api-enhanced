@@ -1917,6 +1917,33 @@
     </div>
   </details>
 
+
+  <details class="sec">
+    <summary>PV 画面</summary>
+    <div class="sec-body">
+      <label class="toggle-row">
+        <span class="lbl">启用 PV 歌词画面</span>
+        <input type="checkbox" id="pvEnable" checked><div class="switch"></div>
+      </label>
+      <div class="range-row"><span>动效强度</span><input type="range" id="pvMotion" min="0" max="1" step="0.05" value="0.7"><span class="val" id="vPvMotion">0.70</span></div>
+      <div class="range-row"><span>故障强度</span><input type="range" id="pvGlitch" min="0" max="1" step="0.05" value="0.55"><span class="val" id="vPvGlitch">0.55</span></div>
+      <div class="range-row"><span>色差强度</span><input type="range" id="pvChroma" min="0" max="1" step="0.05" value="0.7"><span class="val" id="vPvChroma">0.70</span></div>
+      <div class="range-row"><span>装饰强度</span><input type="range" id="pvDecor" min="0" max="1" step="0.05" value="0.5"><span class="val" id="vPvDecor">0.50</span></div>
+      <div class="range-row"><span>画面密度</span><input type="range" id="pvDensity" min="0" max="1" step="0.05" value="0.55"><span class="val" id="vPvDensity">0.55</span></div>
+      <div class="range-row"><span>质感强度</span><input type="range" id="pvTexture" min="0" max="1" step="0.05" value="0.6"><span class="val" id="vPvTexture">0.60</span></div>
+      <div class="range-row"><span>风格随机度</span><input type="range" id="pvRand" min="0" max="1" step="0.05" value="0.35"><span class="val" id="vPvRand">0.35</span></div>
+      <div class="range-row">
+        <span>画质</span>
+        <select id="pvQuality">
+          <option value="0">最高</option>
+          <option value="2" selected>自动</option>
+          <option value="3">省电</option>
+        </select>
+      </div>
+      <button type="button" id="pvResetTune" class="mini-btn" style="width:100%;margin-top:2px">恢复 PV 默认强度</button>
+    </div>
+  </details>
+
   <!-- 视口放大状态（由播放器标题栏的放大按钮控制，随预设一起保存） -->
   <label class="toggle-row" style="display:none">
     <span class="lbl">放大窗口</span>
@@ -3627,14 +3654,94 @@ function hideLicense() {
   });
 })();
 
+
+/* ==================== PV 强度调节（播放器设置面板） ==================== */
+const PV_TUNE_KEY = 'ncm_pv_tune';
+const PV_TUNE_DEF = { on: true, motion: 0.7, glitch: 0.55, chroma: 0.7, decor: 0.5, density: 0.55, texture: 0.6, rand: 0.35, quality: 2 };
+let PV_TUNE = Object.assign({}, PV_TUNE_DEF);
+
+function pvTuneLoad() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PV_TUNE_KEY) || 'null');
+    if (raw && typeof raw === 'object') PV_TUNE = Object.assign({}, PV_TUNE_DEF, raw);
+  } catch (e) {}
+  return PV_TUNE;
+}
+function pvTuneSave() {
+  try { localStorage.setItem(PV_TUNE_KEY, JSON.stringify(PV_TUNE)); } catch (e) {}
+}
+function pvTuneFx() {
+  return {
+    motion: PV_TUNE.motion, glitch: PV_TUNE.glitch, chroma: PV_TUNE.chroma,
+    decor: PV_TUNE.decor, density: PV_TUNE.density, texture: PV_TUNE.texture
+  };
+}
+function pvTuneToBridge() {
+  if (!pvOn || !pvFrameEl) return;
+  try { pvFrameEl.contentWindow.postMessage({ type: 'pv-tune', fx: pvTuneFx() }, '*'); } catch (e) {}
+}
+/* 把存储值写回设置面板控件 */
+function pvTuneRenderUI() {
+  const map = [['pvMotion', 'motion', 'vPvMotion'], ['pvGlitch', 'glitch', 'vPvGlitch'], ['pvChroma', 'chroma', 'vPvChroma'],
+               ['pvDecor', 'decor', 'vPvDecor'], ['pvDensity', 'density', 'vPvDensity'], ['pvTexture', 'texture', 'vPvTexture'],
+               ['pvRand', 'rand', 'vPvRand']];
+  for (const [id, key, vid] of map) {
+    const el = $(id), v = $(vid);
+    if (el) el.value = String(PV_TUNE[key]);
+    if (v) v.textContent = Number(PV_TUNE[key]).toFixed(2);
+  }
+  const q = $('pvQuality'); if (q) q.value = String(PV_TUNE.quality);
+  const en = $('pvEnable'); if (en) en.checked = !!PV_TUNE.on;
+}
+function pvTuneBind() {
+  if (!$('pvMotion')) return;
+  const map = [['pvMotion', 'motion', 'vPvMotion'], ['pvGlitch', 'glitch', 'vPvGlitch'], ['pvChroma', 'chroma', 'vPvChroma'],
+               ['pvDecor', 'decor', 'vPvDecor'], ['pvDensity', 'density', 'vPvDensity'], ['pvTexture', 'texture', 'vPvTexture'],
+               ['pvRand', 'rand', 'vPvRand']];
+  let timer = 0;
+  for (const [id, key, vid] of map) {
+    const el = $(id);
+    if (!el) continue;
+    el.addEventListener('input', function () {
+      PV_TUNE[key] = parseFloat(el.value);
+      const v = $(vid); if (v) v.textContent = PV_TUNE[key].toFixed(2);
+      pvTuneSave();
+      clearTimeout(timer);
+      timer = setTimeout(pvTuneToBridge, 260);   // 拖动时合并发送
+    });
+  }
+  const q = $('pvQuality');
+  if (q) q.addEventListener('change', function () {
+    PV_TUNE.quality = parseInt(q.value, 10) || 0;
+    pvTuneSave();
+    if (pvFrameEl) { try { pvFrameEl.contentWindow.postMessage({ type: 'pv-quality', cap: PV_TUNE.quality }, '*'); } catch (e) {} }
+  });
+  const en = $('pvEnable');
+  if (en) en.addEventListener('change', function () {
+    PV_TUNE.on = !!en.checked;
+    pvTuneSave();
+    pvSetOn(PV_TUNE.on);
+  });
+  const rs = $('pvResetTune');
+  if (rs) rs.addEventListener('click', function () {
+    PV_TUNE = Object.assign({}, PV_TUNE_DEF);
+    pvTuneSave(); pvTuneRenderUI();
+    pvTuneToBridge();
+    if (pvFrameEl) { try { pvFrameEl.contentWindow.postMessage({ type: 'pv-quality', cap: PV_TUNE.quality }, '*'); } catch (e) {} }
+  });
+  pvTuneLoad();
+  pvTuneRenderUI();
+}
+
 /* ==================== PV 歌词画面（JIZURA 渲染桥） ====================
    把 pv-live.html（JIZURA 引擎打包成的无 UI 渲染桥）放进 iframe，
    由播放器把「当前歌曲的 LRC + 播放时间」发给它，它逐帧画出文字 PV。
    预设（风格/种子）按歌曲自动生成并记住，所以同一首歌每次画面一致。
 */
 const PV_PAGE = 'pv-live.html';
-const PV_VER = '6';   // 渲染桥版本号：改了 pv-live.html 就 +1，避免 GitHub Pages 缓存旧文件
-let pvOn = localStorage.getItem('ncm_pv_mode') !== '0';   // 默认开启
+const PV_VER = '10';   // 渲染桥版本号：改了 pv-live.html 就 +1，避免 GitHub Pages 缓存旧文件
+pvTuneLoad();
+let pvOn = PV_TUNE.on !== false && localStorage.getItem('ncm_pv_mode') !== '0';   // 默认开启
 let pvReady = false, pvFrameEl = null, pvSongId = null, pvRaf = 0, pvWaitTimer = 0;
 
 function pvAspectForWindow() {
@@ -3671,24 +3778,77 @@ function pvBuildLrc(list) {
   }
   return out.join('\n');
 }
+let pvLoadWatchdog = 0, pvFrameLoaded = false;
+
+/* PV 引擎状态提示（加载失败时显示在 PV 层里，而不是一片黑） */
+function pvShowStatus(html) {
+  const layer = $('pvLayer');
+  if (!layer) return;
+  let box = $('pvStatus');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'pvStatus';
+    layer.appendChild(box);
+  }
+  box.innerHTML = html;
+  box.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);' +
+    'z-index:3;max-width:min(560px,86vw);padding:18px 20px;border-radius:12px;' +
+    'background:rgba(10,14,20,.86);color:#e8eef8;font:13px/1.7 system-ui,"Microsoft YaHei",sans-serif;' +
+    'border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 40px rgba(0,0,0,.5);text-align:left';
+  box.style.display = 'block';
+}
+function pvClearStatus() {
+  const box = $('pvStatus');
+  if (box) box.style.display = 'none';
+}
+
 function pvEnsureFrame() {
   if (pvFrameEl && pvFrameEl.contentWindow) return pvFrameEl;
   const f = $('pvFrame');
   if (!f) return null;
   pvFrameEl = f;
+  pvFrameLoaded = false;
+  f.addEventListener('load', function () { pvFrameLoaded = true; });
+  f.addEventListener('error', function () {
+    pvShowStatus('PV 引擎加载失败：找不到 <b>' + PV_PAGE + '</b><br>' +
+      '请确认它和 index.html 一起上传到了同一目录。');
+  });
   window.addEventListener('message', function (ev) {
     const d = ev.data || {};
     if (!d || !d.type) return;
     if (d.type === 'pv-ready') {
       pvReady = true;
+      pvFrameLoaded = true;
+      if (pvLoadWatchdog) { clearTimeout(pvLoadWatchdog); pvLoadWatchdog = 0; }
+      pvClearStatus();
       const prefs = pvLabPrefs();
-      try { pvFrameEl.contentWindow.postMessage({ type: 'pv-quality', cap: (isFinite(prefs.quality) ? prefs.quality : 2) }, '*'); } catch (e) {}
+      try { pvFrameEl.contentWindow.postMessage({ type: 'pv-quality', cap: PV_TUNE.quality }, '*'); } catch (e) {}
       pvMaybeLoad(true);
     }
-    else if (d.type === 'pv-loaded') { pvReady = true; pvSync(); }
+    else if (d.type === 'pv-loaded') {
+      pvReady = true;
+      if (pvLoadWatchdog) { clearTimeout(pvLoadWatchdog); pvLoadWatchdog = 0; }
+      pvClearStatus();
+      pvSync();
+    }
     else if (d.type === 'pv-error') console.warn('[PV]', d.where, d.message);
   });
   f.src = PV_PAGE + '?embed=1&v=' + PV_VER;
+  if (pvLoadWatchdog) clearTimeout(pvLoadWatchdog);
+  pvLoadWatchdog = setTimeout(function () {
+    if (pvReady) return;
+    const loc = location.href.replace(/[?#].*$/, '');
+    pvShowStatus(
+      '<b>PV 引擎没有响应</b><br>' +
+      '页面：' + loc + '<br>' +
+      '引擎地址：' + (new URL(PV_PAGE, location.href)).href + '<br><br>' +
+      '常见原因：<br>' +
+      '1) <b>pv-live.html 没有上传</b>（它约 3.7MB，必须和 index.html 同目录）<br>' +
+      '2) GitHub Pages 还在构建（等 1~2 分钟强刷）<br>' +
+      '3) 上传路径不对（应在仓库根目录，不是子文件夹）<br><br>' +
+      '自测：直接打开上面的「引擎地址」，应能看到一段自动播放的 PV 演示。'
+    );
+  }, 8000);
   return f;
 }
 /* ---------- 封面取色（决定 PV 配色与风格） ---------- */
@@ -3807,8 +3967,19 @@ function pvLabPrefs() {
   try { return JSON.parse(localStorage.getItem('pvlab_jizura_v1_last') || 'null') || {}; } catch (e) { return {}; }
 }
 
+function pvShowLayer(on) {
+  const layer = $('pvLayer'), btn = $('pvModeBtn');
+  if (layer) layer.classList.toggle('show', !!on);
+  if (btn) {
+    btn.classList.toggle('on', !!on);
+    btn.title = on ? '关闭 PV 歌词画面（P）' : '打开 PV 歌词画面（P）';
+  }
+  document.body.classList.toggle('pv-on', !!on);
+}
+
 function pvMaybeLoad(force) {
   if (!pvOn || !currentSong) return;
+  pvShowLayer(true);   // 懒加载路径也要把层打开（之前只在点按钮时才 show）
   const lrc = pvBuildLrc(currentLyrics);
   if (!lrc) return;
   const id = String(currentSong.id);
@@ -3817,7 +3988,7 @@ function pvMaybeLoad(force) {
   const song = currentSong;
   const preset = pvPresetFor(song);
   const prefs = pvLabPrefs();
-  const rand = (isFinite(prefs.rand) ? prefs.rand : 0.35);
+  const rand = PV_TUNE.rand;
   const ar = (song.artists && song.artists[0] && song.artists[0].name) ||
              (song.ar && song.ar[0] && song.ar[0].name) || '';
   const f = pvEnsureFrame();
@@ -3849,11 +4020,13 @@ function pvMaybeLoad(force) {
       colors: colors,
       duration: (audio && isFinite(audio.duration) && audio.duration > 1) ? audio.duration : undefined,
       aspect: pvAspectForWindow(),
-      fx: prefs.fx || undefined,
+      fx: pvTuneFx(),
       unify: !!(prefs.flags && prefs.flags.unify),
       typeset: !!(prefs.flags && prefs.flags.typeset),
       extra: !!(prefs.flags && prefs.flags.extra),
-      horror: !!(prefs.flags && prefs.flags.horror)
+      horror: !!(prefs.flags && prefs.flags.horror),
+      norepeat: !!(prefs.flags && prefs.flags.norepeat),
+      off: (prefs.off && prefs.off.length) ? prefs.off : undefined
     };
     const send = function () { try { f.contentWindow.postMessage(msg, '*'); } catch (e) {} };
     if (pvReady) { send(); return; }
@@ -3875,7 +4048,9 @@ function pvLoop() {
 function pvSetOn(on) {
   pvOn = !!on;
   try { localStorage.setItem('ncm_pv_mode', pvOn ? '1' : '0'); } catch (e) {}
-  document.body.classList.toggle('pv-on', pvOn);
+  pvTuneBind();
+  // 启动时不要盖黑层（还没播放）：只更新按钮状态，播放时由 pvMaybeLoad 打开层
+  if (pvOn) { const pb0 = pvModeBtn; if (pb0) pb0.classList.add('on'); }
   const layer = $('pvLayer'), btn = $('pvModeBtn');
   if (layer) layer.classList.toggle('show', pvOn);
   if (btn) {
@@ -3890,13 +4065,15 @@ function pvSetOn(on) {
   } else {
     pvSongId = null; pvReady = false;
     if (pvRaf) { cancelAnimationFrame(pvRaf); pvRaf = 0; }
+    if (pvLoadWatchdog) { clearTimeout(pvLoadWatchdog); pvLoadWatchdog = 0; }
+    pvClearStatus();
   }
 }
 /* ---------- PV 事件接线 ---------- */
 (function pvWire() {
   const btn = $('pvModeBtn');
   if (btn) btn.addEventListener('click', function () { pvSetOn(!pvOn); });
-  audio.addEventListener('play', function () { if (pvOn) { pvEnsureFrame(); pvMaybeLoad(true); pvLoop(); } });
+  audio.addEventListener('play', function () { if (pvOn) { pvShowLayer(true); pvEnsureFrame(); pvMaybeLoad(true); pvLoop(); } });
   audio.addEventListener('pause', function () { if (pvOn) pvSync(); });
   audio.addEventListener('seeked', function () { if (pvOn) pvSync(); });
   audio.addEventListener('loadedmetadata', function () { if (pvOn) pvMaybeLoad(true); });
@@ -3911,7 +4088,7 @@ function pvSetOn(on) {
     if (e.key === 'p' || e.key === 'P') pvSetOn(!pvOn);
   });
   document.body.classList.toggle('pv-on', pvOn);
-  if (pvOn) { const pb = pvModeBtn; if (pb) { pb.classList.add('on'); pb.title = '关闭 PV 歌词画面（P）'; } }
+  pvShowLayer(pvOn);
 })();
 const PLAY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';

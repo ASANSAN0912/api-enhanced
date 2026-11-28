@@ -57703,7 +57703,7 @@ J.randomOk = (project, g, k) => {
   var ctx = canvas.getContext('2d');
   var renderer = new J.Renderer();
   var state = { project: null, plan: null, ready: false };
-  var PV_BUILD = 'perf-7';   // 渲染桥版本（用于确认线上文件是否最新）
+  var PV_BUILD = 'tune-11';   // 渲染桥版本（用于确认线上文件是否最新）
   console.log('[PV] build', PV_BUILD, 'fit=' + (/[?&]fit=contain/.test(location.search) ? 'contain' : 'cover'));
 
   function post(msg) {
@@ -57766,6 +57766,60 @@ J.randomOk = (project, g, k) => {
     return { w: cw, h: ch, dpr: dpr, scale: s, mode: FIT_MODE, lvl: QUAL.lvl };
   }
 
+  /* 每个部件组在一首歌里只用一次（池子用尽后才复用） */
+  function dedupeCuts(plan, seed) {
+    var rng = J.rng(seed >>> 0);
+    var groups = [
+      ['layout', J.LAYOUTS, true],
+      ['enter', J.ENTER, false],
+      ['exit', J.EXIT, false],
+      ['hold', J.HOLD, false],
+      ['treat', J.TREAT, false],
+      ['cam', J.CAMERA, false],
+      ['trans', J.TRANS, false]
+    ];
+    var swapped = 0;
+    function dupCount() {
+      var c = 0;
+      for (var gi2 = 0; gi2 < groups.length; gi2++) {
+        var g2 = groups[gi2][0], seen = {};
+        for (var cj = 0; cj < plan.cuts.length; cj++) {
+          var v = plan.cuts[cj][g2];
+          if (v == null) continue;
+          if (seen[v]) c++; else seen[v] = 1;
+        }
+      }
+      return c;
+    }
+    var dupBefore = dupCount();
+    for (var gi = 0; gi < groups.length; gi++) {
+      var g = groups[gi][0], reg = groups[gi][1], needFit = groups[gi][2];
+      if (!reg) continue;
+      var used = {};
+      var all = Object.keys(reg);
+      for (var ci = 0; ci < plan.cuts.length; ci++) {
+        var cut = plan.cuts[ci];
+        var cur = cut[g];
+        if (cur == null || !reg[cur]) continue;       // trans 可能是 null
+        if (!used[cur]) { used[cur] = 1; continue; }
+        var n = cut.text ? (J.glyphCount ? J.glyphCount(cut.text) : String(cut.text).length) : 4;
+        var pool = [];
+        for (var k = 0; k < all.length; k++) {
+          var key = all[k];
+          if (used[key]) continue;
+          if (needFit && reg[key].fits && !reg[key].fits(n)) continue;
+          pool.push(key);
+        }
+        if (!pool.length) continue;                    // 池子用尽 → 允许重复
+        var pick = pool[rng.int(0, pool.length - 1)];
+        cut[g] = pick;
+        used[pick] = 1;
+        swapped++;
+      }
+    }
+    return { swapped: swapped, before: dupBefore, after: dupCount() };
+  }
+
   async function load(opts) {
     opts = opts || {};
     var p = J.defaultProject();
@@ -57799,6 +57853,14 @@ J.randomOk = (project, g, k) => {
     if (opts.horror) p.horror = true;
     if (opts.extra) p.extra = true;
     if (opts.fx && typeof opts.fx === 'object') Object.assign(p.fx, opts.fx);
+    // 禁用指定部件：opts.off = ['fx:glitch','decor:qrBlock', ...]
+    if (opts.off && opts.off.length) {
+      for (var oi = 0; oi < opts.off.length; oi++) {
+        var spec = String(opts.off[oi]).split(':');
+        var og = spec[0], ok = spec.slice(1).join(':');
+        if (p.enabled && p.enabled[og] && ok in p.enabled[og]) p.enabled[og][ok] = false;
+      }
+    }
     state.project = p;
     state.ready = false;
 
@@ -57813,9 +57875,24 @@ J.randomOk = (project, g, k) => {
 
     var audio = opts.duration ? { duration: Number(opts.duration), beats: null } : null;
     state.plan = J.plan(p, audio);
+    // 不重复部件：把重复的 layout/enter/exit/hold/treat/cam/trans 换成没用过的
+    var nrStats = null;
+    if (opts.norepeat) {
+      try { nrStats = dedupeCuts(state.plan, (p.seed | 0) ^ 0x9e3779b9); } catch (e) { console.warn('[PV] dedupe', e); }
+    }
+    state.audio = audio;
+    state.norepeat = !!opts.norepeat;
     state.ready = true;
     var box = fit(window.innerWidth, window.innerHeight);
-    return { duration: state.plan.duration, w: box && box.w, h: box && box.h, style: state.plan.styleKey };
+    var cnt = {};
+    try {
+      for (var gk in p.enabled) {
+        var on = 0, tot = 0;
+        for (var kk in p.enabled[gk]) { tot++; if (p.enabled[gk][kk] !== false) on++; }
+        cnt[gk] = on + '/' + tot;
+      }
+    } catch (e) {}
+    return { duration: state.plan.duration, w: box && box.w, h: box && box.h, style: state.plan.styleKey, norepeat: nrStats, enabled: cnt };
   }
 
   var perfT0 = 0, perfN = 0, perfSum = 0, perfSkip = false;
@@ -57913,6 +57990,43 @@ J.randomOk = (project, g, k) => {
       if (QUAL.lvl > QUAL.cap) QUAL.lvl = QUAL.cap;
       fit(st.cssW, st.cssH);
       post({ type: 'pv-quality', lvl: QUAL.lvl, cap: QUAL.cap });
+    } else if (d.type === 'pv-tune') {
+      try {
+        if (!state.project) return;
+        if (d.fx && typeof d.fx === 'object') Object.assign(state.project.fx, d.fx);
+        if (d.seed != null) state.project.seed = d.seed | 0;
+        if (d.colors !== undefined) state.project.colors = d.colors || {};
+        state.plan = J.plan(state.project, state.audio || null);
+        if (state.norepeat) {
+          try { dedupeCuts(state.plan, (state.project.seed | 0) ^ 0x9e3779b9); } catch (e) {}
+        }
+        state.ready = true;
+        fit(st.cssW || window.innerWidth, st.cssH || window.innerHeight);
+        requestFrame(lastT || 0);
+        post({ type: 'pv-tuned', duration: state.plan.duration, style: state.plan.styleKey });
+      } catch (e) { logErr('tune', e); }
+    } else if (d.type === 'pv-parts') {
+      var PARTS = [
+        ['layout', J.LAYOUTS], ['enter', J.ENTER], ['exit', J.EXIT], ['hold', J.HOLD],
+        ['decor', J.DECOR], ['treat', J.TREAT], ['bg', J.BG], ['cam', J.CAMERA],
+        ['fx', J.FXE], ['trans', J.TRANS]
+      ];
+      var out = {};
+      for (var pi = 0; pi < PARTS.length; pi++) {
+        var pg = PARTS[pi][0], reg = PARTS[pi][1] || {};
+        var list = [];
+        for (var pk in reg) list.push({ key: pk, name: (reg[pk] && (reg[pk].name || reg[pk].label)) || pk, set: (reg[pk] && reg[pk].set) || '' });
+        list.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
+        out[pg] = list;
+      }
+      var en = {};
+      if (state.project && state.project.enabled) {
+        for (var eg in state.project.enabled) {
+          en[eg] = {};
+          for (var ek in state.project.enabled[eg]) en[eg][ek] = state.project.enabled[eg][ek] !== false;
+        }
+      }
+      post({ type: 'pv-parts', parts: out, enabled: en });
     } else if (d.type === 'pv-ping' || d.type === 'pv-quality-get') {
       post({
         type: 'pv-pong', ready: state.ready, duration: PV.duration(),
@@ -57938,6 +58052,7 @@ J.randomOk = (project, g, k) => {
     // 单帧模式（调试/截图用）：放在 rAF 里画几次，确保浏览器把 canvas 合成出去
     load({
       lrc: params.get('lrc') ? decodeURIComponent(params.get('lrc')) : undefined,
+      norepeat: params.has('norepeat'),
       seed: params.has('seed') ? +params.get('seed') : 20261129,
       style: params.get('style') || undefined
     }).then(function () {
