@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光碟排布实验室</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#fff;color:#16202f;
+    font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  body{display:flex}
+
+  /* ---------- 舞台 ---------- */
+  #stage{position:relative;flex:1;min-width:0;overflow:hidden;cursor:grab;
+    perspective:1500px;perspective-origin:50% 46%;
+    background:radial-gradient(62% 55% at 46% 44%,#f6f9ff 0%,#fff 68%)}
+  #stage.dragging{cursor:grabbing}
+  #slots{position:absolute;inset:0}
+  .disc{position:absolute;left:50%;top:50%;border-radius:50%;
+    transition:transform 1s cubic-bezier(.2,.9,.25,1),opacity .7s ease,filter .7s ease;
+    will-change:transform,opacity,filter;transform-style:preserve-3d}
+  /* 厚度：沿 Z 轴堆叠的薄层，构成光碟侧壁 */
+  .disc .edge{position:absolute;inset:0;transform-style:preserve-3d}
+  .disc .edge i{position:absolute;inset:0;border-radius:50%;
+    background:linear-gradient(135deg,var(--edge,#26334a),#0e1522)}
+  .disc .face{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#eef2f9;
+    transform:translateZ(0);box-shadow:0 16px 30px rgba(28,46,82,.16),0 0 0 1px rgba(28,46,82,.10)}
+  .disc .cover{position:absolute;inset:0;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:42px;font-weight:800;color:rgba(255,255,255,.92);
+    text-shadow:0 2px 10px rgba(0,0,0,.25);letter-spacing:2px}
+  .disc .sheen{position:absolute;inset:0;border-radius:50%;pointer-events:none;
+    background:
+      radial-gradient(circle at 30% 24%,rgba(255,255,255,.42),rgba(255,255,255,0) 42%),
+      radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 0 9%,
+        rgba(15,26,45,.10) 10% 30%,rgba(255,255,255,0) 31% 100%)}
+  .disc .hole{position:absolute;left:50%;top:50%;border-radius:50%;background:#fff;
+    box-shadow:inset 0 0 0 2px rgba(28,46,82,.28),0 1px 3px rgba(28,46,82,.2);
+    transform:translate(-50%,-50%)}
+  /* 内圈：轴孔周围的夹持区 */
+  .disc .iris{position:absolute;left:50%;top:50%;border-radius:50%;
+    transform:translate(-50%,-50%);pointer-events:none}
+  .disc.active .face{outline:2px solid rgba(79,155,255,.55);outline-offset:3px}
+
+  /* ---------- 专辑盒（六面体） ---------- */
+  .case{position:absolute;inset:0;transform-style:preserve-3d}
+  .case .f{position:absolute;left:0;top:0;width:100%;height:100%;
+    background:var(--cd,#26334a);border-radius:2px;overflow:hidden}
+  .case .front{background-color:#eef2f9;background-size:cover;background-position:center}
+  .case .back{filter:brightness(.78)}
+  .case .top{filter:brightness(1.18)}
+  .case .bottom{filter:brightness(.62)}
+  .case .left,.case .right{display:flex;align-items:center;justify-content:center}
+  .case .left .tx{writing-mode:vertical-rl;text-orientation:mixed;
+    color:rgba(255,255,255,.94);letter-spacing:1.2px;line-height:1.15;
+    max-height:94%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    text-shadow:0 1px 3px rgba(0,0,0,.45)}
+
+  #hint{position:absolute;left:0;right:0;bottom:14px;text-align:center;
+    font-size:11.5px;color:#93a2ba;pointer-events:none}
+
+  /* ---------- 右侧面板 ---------- */
+  #panel{flex:0 0 372px;display:flex;flex-direction:column;border-left:1px solid #e9eef6;
+    background:#fff;min-width:0}
+  #panel header{padding:16px 18px 10px;border-bottom:1px solid #eef2f8}
+  #panel h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.3px}
+  #panel .sub{margin-top:4px;font-size:11.5px;color:#8b9ab1;line-height:1.6}
+  #controls{flex:1;overflow-y:auto;padding:8px 14px 14px}
+  #controls::-webkit-scrollbar{width:7px}
+  #controls::-webkit-scrollbar-thumb{background:#dde6f4;border-radius:4px}
+
+  .grp{margin:12px 0 6px;font-size:10.5px;font-weight:700;letter-spacing:1.2px;
+    color:#7d8fa8;border-top:1px solid #eef2f8;padding-top:10px}
+  .grp:first-child{border-top:0;padding-top:0}
+  .row{display:flex;align-items:center;gap:8px;margin:5px 0}
+  .row label{flex:0 0 96px;font-size:11.5px;color:#4a5b73;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .row input[type=range]{flex:1;min-width:0;accent-color:#3b82f6;height:16px}
+  .row .v{flex:0 0 52px;text-align:right;font-size:11px;color:#2f6fe0;
+    font-variant-numeric:tabular-nums}
+  .row select{flex:1;min-width:0;font-size:11.5px;padding:3px 5px;border-radius:6px;
+    border:1px solid #dbe5f2;background:#fff;color:#23324a;font-family:inherit}
+
+  .out{border-top:1px solid #eef2f8;padding:10px 14px 12px;background:#fbfdff}
+  .out .btns{display:flex;gap:8px;margin-bottom:8px}
+  .out button{flex:1;font-size:11.5px;padding:7px 10px;border-radius:8px;cursor:pointer;
+    border:1px solid #d6e3f6;background:#f2f7ff;color:#2563c9;font-family:inherit;
+    transition:background .15s,border-color .15s}
+  .out button:hover{background:#e6efff;border-color:#b9d3f6}
+  .out button.primary{background:#2f6fe0;border-color:#2f6fe0;color:#fff}
+  .out button.primary:hover{background:#3d7ce8}
+  #json{width:100%;height:132px;resize:vertical;font-family:ui-monospace,Consolas,monospace;
+    font-size:11px;line-height:1.5;border:1px solid #e0e8f4;border-radius:8px;
+    padding:8px;color:#33415c;background:#fff;outline:none}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(10px);
+    background:#16202f;color:#fff;font-size:12px;padding:7px 16px;border-radius:20px;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:9}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="slots"></div>
+  <div id="hint">滚轮 / ↑↓ 切换 · 点击中间的盘 = 选中 · 右侧调参</div>
+</div>
+
+<div id="panel">
+  <header>
+    <h1>光碟排布参数</h1>
+    <div class="sub">拖动滑块实时预览；调好后点「复制参数」把 JSON 发给我，我按这套数值写进播放器。</div>
+  </header>
+
+  <div id="controls"></div>
+
+  <div class="out">
+    <div class="btns">
+      <button id="copyBtn" class="primary" type="button">复制参数</button>
+      <button id="resetBtn" type="button">恢复默认</button>
+    </div>
+    <textarea id="json" readonly spellcheck="false"></textarea>
+  </div>
+</div>
+
+<div id="toast">已复制</div>
+
+<script>
+"use strict";
+
+/* ============ 默认参数（= 当前播放器里的数值） ============ */
+const DEFAULTS = {
+  index: 3,          // 当前选中（第几张）
+  span: 7,           // 上下各显示几张（总 2*span+1）
+  gapY: 220,         // 相邻两张的纵向间距 px
+  arcR: 1880,        // 弧半径（越大越平直）
+  arcBend: 1.46,     // 弧形横向偏移的倍数（0 = 完全直列）
+  arcDir: -1,        // 圆弧朝向：1 = 向左弯，-1 = 向右弯
+  selScale: 0.89,    // 选中盘的缩放
+  scaleUp: 0.02,     // 每往上一格缩小多少
+  scaleDown: 0.02,   // 每往下一格缩小多少
+  rotXBase: 29,      // 中心盘 X 轴倾角
+  rotYBase: 10,      // 中心盘 Y 轴角
+  rotZBase: -22,     // 中心盘 Z 轴倾斜
+  rotXUp: -40,       // 上方每格 X 轴旋转增量
+  rotYUp: 2.5,       // 上方每格 Y 轴旋转增量
+  rotZUp: 20,        // 上方每格 Z 轴旋转增量
+  rotXDown: 40,      // 下方每格 X 轴旋转增量
+  rotYDown: -18.5,   // 下方每格 Y 轴旋转增量
+  rotZDown: -20,     // 下方每格 Z 轴旋转增量
+  zUp: 0,            // 上方每格后退 px
+  zDown: 0,          // 下方每格后退 px
+  perspective: 4000, // 舞台透视强度
+  opacityUp: 0,      // 上方每格变淡
+  opacityDown: 0,    // 下方每格变淡
+  blurStep: 1.8,     // 每格模糊增量 px
+  blurMax: 8,        // 模糊上限 px
+  zOrder: "up",      // 遮挡顺序
+  discSize: 460,     // 盘直径 px
+  holeSize: 12,      // 轴孔直径（占盘直径的 %）
+  shadow: 2,         // 阴影强度倍数
+  thick: 8,          // 光碟厚度 px
+  bevel: 0.8,        // 边缘高光强度 0~1（上沿一道亮线）
+  bevelSize: 5,      // 高光/暗边宽度 px
+  innerRing: 26,     // 内圈（夹持区）直径，占盘直径 %
+  innerDark: 0.5,    // 内圈暗度 0~1
+  mode: "disc",      // 显示形态：disc = 光盘 / case = 专辑盒
+  caseDepth: 36,     // 专辑盒厚度 px（左面文字宽度）
+  dur: 1,            // 切换动画时长 s
+  easing: "cubic-bezier(.2,.9,.25,1)",
+  count: 15          // 示例光碟数量
+};
+
+const P = Object.assign({}, DEFAULTS);
+
+/* ============ 控件定义 ============ */
+const SCHEMA = [
+  ["布局", [
+    ["count", "光碟数量", 3, 20, 1],
+    ["span", "可见张数(上下)", 1, 9, 1],
+    ["gapY", "纵向间距", 40, 220, 1, "px"],
+    ["arcR", "弧半径", 260, 3000, 20, "px"],
+    ["arcBend", "弧形强度", 0, 2, 0.02],
+    ["discSize", "盘直径", 160, 460, 2, "px"]
+  ]],
+  ["缩放", [
+    ["selScale", "选中盘缩放", 0.6, 1.6, 0.01],
+    ["scaleUp", "上方每格缩小", 0, 0.30, 0.005],
+    ["scaleDown", "下方每格缩小", 0, 0.30, 0.005]
+  ]],
+  ["中心旋转", [
+    ["rotXBase", "中心 X 倾角", -10, 70, 0.5, "°"],
+    ["rotYBase", "中心 Y 角(左-右+)", -60, 60, 0.5, "°"],
+    ["rotZBase", "中心 Z 倾斜", -40, 40, 0.5, "°"]
+  ]],
+  ["上方 XYZ 旋转", [
+    ["rotXUp", "上方每格 X", -40, 40, 0.5, "°"],
+    ["rotYUp", "上方每格 Y", -30, 30, 0.5, "°"],
+    ["rotZUp", "上方每格 Z", -20, 20, 0.2, "°"]
+  ]],
+  ["下方 XYZ 旋转", [
+    ["rotXDown", "下方每格 X", -40, 40, 0.5, "°"],
+    ["rotYDown", "下方每格 Y", -30, 30, 0.5, "°"],
+    ["rotZDown", "下方每格 Z", -20, 20, 0.2, "°"]
+  ]],
+  ["纵深与透视", [
+    ["zUp", "上方每格后退", 0, 260, 2, "px"],
+    ["zDown", "下方每格后退", 0, 260, 2, "px"],
+    ["perspective", "透视强度", 500, 4000, 50, "px"]
+  ]],
+  ["透明度与模糊", [
+    ["opacityUp", "上方每格变淡", 0, 0.3, 0.005],
+    ["opacityDown", "下方每格变淡", 0, 0.3, 0.005],
+    ["blurStep", "每格模糊", 0, 3, 0.05, "px"],
+    ["blurMax", "模糊上限", 0, 8, 0.2, "px"]
+  ]],
+  ["细节", [
+    ["holeSize", "轴孔大小", 4, 24, 1, "%"],
+    ["thick", "光碟厚度", 0, 40, 0.5, "px"],
+    ["bevel", "边缘高光", 0, 1, 0.02],
+    ["bevelSize", "高光宽度", 0, 16, 0.5, "px"],
+    ["innerRing", "内圈直径", 0, 45, 1, "%"],
+    ["innerDark", "内圈暗度", 0, 1, 0.02],
+    ["caseDepth", "专辑盒厚度", 6, 120, 1, "px"],
+    ["shadow", "阴影强度", 0, 2, 0.05]
+  ]],
+  ["动画", [
+    ["dur", "切换时长", 0.1, 1.5, 0.02, "s"]
+  ]]
+];
+
+const SELECTS = [
+  ["mode", "显示形态", [["disc", "光盘"], ["case", "专辑盒"]]],
+  ["arcDir", "圆弧朝向", [["1", "向左弯 ◀"], ["-1", "向右弯 ▶"]]],
+  ["zOrder", "遮挡顺序", [["up", "上方压下方"], ["down", "下方压上方"], ["center", "中心最上"]]],
+  ["easing", "缓动曲线", [
+    ["cubic-bezier(.2,.9,.25,1)", "平滑跟手"],
+    ["cubic-bezier(.22,1,.36,1)", "标准缓出"],
+    ["cubic-bezier(.34,1.56,.64,1)", "弹性回弹"],
+    ["ease-out", "简单减速"],
+    ["linear", "匀速"]
+  ]]
+];
+
+/* ============ 状态 ============ */
+const el = (id) => document.getElementById(id);
+const slotsBox = el("slots");
+const discs = [];      // {dom, cover, hole, idx}
+let idx = P.index;
+
+function coverStyle(i) {
+  const h = (i * 47) % 360;
+  return "linear-gradient(140deg,hsl(" + h + ",72%,62%) 0%,hsl(" + ((h + 42) % 360) + ",68%,48%) 100%)";
+}
+
+/* ============ 排布计算 ============ */
+function placement(d) {
+  const ad = Math.abs(d);
+  const step = P.gapY / Math.max(1, P.arcR);   // 由"间距 + 半径"推出每格角度
+  const th = d * step;
+  const up = d <= 0;
+
+  // 弧线给基础位移；Z 纵深按上下分别后退
+  const az = up ? P.zUp : P.zDown;
+  const y = P.arcR * Math.sin(th);
+  const x = -P.arcR * (1 - Math.cos(th)) * P.arcBend * P.arcDir;
+  const z = -ad * az;
+
+  const scale = up
+    ? Math.max(0.15, P.selScale - ad * P.scaleUp)
+    : Math.max(0.15, P.selScale - ad * P.scaleDown);
+
+  // 三轴旋转：中心盘用 base，上下各用各自的每格增量（d 带符号）
+  const stepX = up ? P.rotXUp : P.rotXDown;
+  const stepY = up ? P.rotYUp : P.rotYDown;
+  const stepZ = up ? P.rotZUp : P.rotZDown;
+  const rotX = P.rotXBase + d * stepX;
+  const rotY = P.rotYBase + d * stepY;
+  const rotZ = P.rotZBase + d * stepZ;
+  const op = Math.max(0.08, 1 - ad * (up ? P.opacityUp : P.opacityDown));
+  const blur = ad === 0 ? 0 : Math.min(P.blurMax, ad * P.blurStep);
+
+  let zIndex;
+  if (P.zOrder === "up") zIndex = 200 - d;
+  else if (P.zOrder === "down") zIndex = 200 + d;
+  else zIndex = d === 0 ? 400 : 200 + d;
+
+  return {
+    transform: "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px," + z.toFixed(1) + "px) " +
+      "rotateX(" + rotX.toFixed(1) + "deg) rotateY(" + rotY.toFixed(1) + "deg) " +
+      "rotateZ(" + rotZ.toFixed(1) + "deg) scale(" + scale.toFixed(3) + ")",
+    opacity: op, blur, zIndex
+  };
+}
+
+function applyDisc(dom, d, instant) {
+  const p = placement(d);
+  if (instant) dom.style.transition = "none";
+  dom.style.transform = p.transform;
+  dom.style.opacity = String(p.opacity);
+  dom.style.filter = p.blur > 0.04 ? "blur(" + p.blur.toFixed(1) + "px)" : "none";
+  dom.style.zIndex = String(p.zIndex);
+  dom.classList.toggle("active", d === 0);
+  if (instant) { void dom.offsetWidth; dom.style.transition = ""; }
+}
+
+/* 元素绑定"歌"，靠位移产生动画（和播放器里的做法一致） */
+function layout(instant) {
+  const n = P.count;
+  const span = Math.min(P.span, Math.max(0, Math.floor((n - 1) / 2)));
+
+  // 需要哪些位置
+  const want = new Set();
+  for (let d = -span; d <= span; d++) want.add(((idx + d) % n + n) % n);
+
+  // 回收不在窗口内的
+  for (let i = discs.length - 1; i >= 0; i--) {
+    if (!want.has(discs[i].idx)) { discs[i].dom.remove(); discs.splice(i, 1); }
+  }
+  // 建立/更新
+  for (let d = -span; d <= span; d++) {
+    const itemIdx = ((idx + d) % n + n) % n;
+    let rec = discs.find(x => x.idx === itemIdx);
+    if (!rec) {
+      const dom = document.createElement("div");
+      dom.className = "disc";
+      let cover = null;
+      if (P.mode === "case") {
+        dom.innerHTML = '<div class="case">' +
+          '<div class="f front"></div><div class="f back"></div>' +
+          '<div class="f left"><span class="tx"></span></div>' +
+          '<div class="f right"></div>' +
+          '<div class="f top"></div><div class="f bottom"></div></div>';
+        styleCase(dom, itemIdx);
+      } else {
+        dom.innerHTML = '<div class="edge"></div><div class="face">' +
+          '<div class="cover"></div><div class="sheen"></div><div class="iris"></div><div class="hole"></div></div>';
+        cover = dom.querySelector(".cover");
+        cover.style.background = coverStyle(itemIdx);
+        cover.textContent = String(itemIdx + 1);
+        dom.style.setProperty("--edge", edgeColor(itemIdx));
+      }
+      slotsBox.appendChild(dom);
+      rec = { dom, idx: itemIdx, cover };
+      discs.push(rec);
+      // 从窗口外一格进入
+      applyDisc(dom, d + (d >= 0 ? 1 : -1), true);
+      const target = d;
+      requestAnimationFrame(() => { if (discs.indexOf(rec) >= 0) applyDisc(dom, target, false); });
+    } else {
+      applyDisc(rec.dom, d, instant === true);
+    }
+    rec.dom.dataset.k = String(d);
+  }
+  refreshDetails();
+}
+
+function edgeColor(i) {
+  const h = (i * 47) % 360;
+  return "hsl(" + h + ",46%,26%)";
+}
+
+/* 专辑盒：正面封面 + 其余面用该封面的主色铺满，左面竖排歌名/歌手 */
+function styleCase(dom, idx) {
+  const S = P.discSize, D = P.caseDepth;
+  const c = dom.querySelector(".case");
+  if (!c) return;
+  const h = (idx * 47) % 360;
+  const main = "hsl(" + h + ",62%,44%)";
+  c.style.setProperty("--cd", main);
+
+  const q = (s) => c.querySelector(s);
+  const half = D / 2, side = (S - D) / 2;
+
+  const front = q(".front");
+  if (front) {
+    front.style.backgroundImage = coverStyle(idx);
+    front.style.transform = "translateZ(" + half + "px)";
+  }
+  const back = q(".back");
+  if (back) back.style.transform = "rotateY(180deg) translateZ(" + half + "px)";
+
+  const left = q(".left"), right = q(".right");
+  [left, right].forEach((f, i) => {
+    if (!f) return;
+    f.style.width = D + "px";
+    f.style.left = side + "px";
+    f.style.transform = (i === 0 ? "rotateY(-90deg)" : "rotateY(90deg)") +
+      " translateZ(" + (S / 2) + "px)";
+  });
+
+  const top = q(".top"), bottom = q(".bottom");
+  [top, bottom].forEach((f, i) => {
+    if (!f) return;
+    f.style.height = D + "px";
+    f.style.top = side + "px";
+    f.style.transform = (i === 0 ? "rotateX(90deg)" : "rotateX(-90deg)") +
+      " translateZ(" + (S / 2) + "px)";
+  });
+
+  const tx = q(".tx");
+  if (tx) {
+    tx.textContent = "曲目 " + (idx + 1) + " · 歌手 " + (idx + 1);
+    tx.style.fontSize = Math.max(8, D * 0.34).toFixed(1) + "px";
+  }
+}
+
+function refreshDetails() {
+  const size = P.discSize;
+  discs.forEach(rec => {
+    // 尺寸固定为盘直径，缩放统一交给 transform 里的 scale（否则会双重缩放）
+    rec.dom.style.width = size + "px";
+    rec.dom.style.height = size + "px";
+    rec.dom.style.marginLeft = (-size / 2) + "px";
+    rec.dom.style.marginTop = (-size / 2) + "px";
+    rec.dom.style.transitionDuration = P.dur + "s, " + (P.dur * 0.7).toFixed(2) + "s, " +
+      (P.dur * 0.7).toFixed(2) + "s";
+    rec.dom.style.transitionTimingFunction = P.easing;
+
+    if (P.mode === "case") { styleCase(rec.dom, rec.idx); return; }
+
+    const hole = rec.dom.querySelector(".hole");
+    if (hole) {
+      hole.style.width = P.holeSize + "%";
+      hole.style.height = P.holeSize + "%";
+    }
+
+    // ---- 内圈（夹持区）----
+    const iris = rec.dom.querySelector(".iris");
+    if (iris) {
+      const ring = Math.max(P.holeSize + 2, P.innerRing);
+      const innerPct = Math.min(92, (P.holeSize / ring) * 100);
+      iris.style.width = ring + "%";
+      iris.style.height = ring + "%";
+      iris.style.background = P.innerDark <= 0.001 ? "none" :
+        "radial-gradient(circle, rgba(18,26,40,0) 0 " + innerPct.toFixed(1) +
+        "%, rgba(18,26,40," + P.innerDark.toFixed(2) + ") " + innerPct.toFixed(1) + "% 100%)";
+    }
+
+    // ---- 厚度：沿 Z 轴堆叠薄层 ----
+    const edge = rec.dom.querySelector(".edge");
+    if (edge) {
+      const n = Math.max(0, Math.min(14, Math.round(P.thick)));
+      if (edge.childElementCount !== n) {
+        edge.innerHTML = "";
+        for (let i = 0; i < n; i++) edge.appendChild(document.createElement("i"));
+      }
+      const step = n ? P.thick / n : 0;
+      Array.prototype.forEach.call(edge.children, (layer, i) => {
+        layer.style.transform = "translateZ(" + (-(i + 1) * step).toFixed(2) + "px)";
+      });
+    }
+
+    const face = rec.dom.querySelector(".face");
+    if (face) {
+      const base = P.shadow === 1
+        ? "0 16px 30px rgba(28,46,82,.16),0 0 0 1px rgba(28,46,82,.10)"
+        : "0 " + (16 * P.shadow).toFixed(0) + "px " + (30 * P.shadow).toFixed(0) +
+          "px rgba(28,46,82," + Math.min(0.55, 0.16 * P.shadow).toFixed(3) + ")";
+      // 倒角高光：上沿一道亮线 + 下沿暗边
+      const bv = P.bevel;
+      const inset = bv > 0.01
+        ? ",inset 0 " + P.bevelSize.toFixed(1) + "px " + (P.bevelSize * 1.6).toFixed(1) +
+          "px rgba(255,255,255," + (0.92 * bv).toFixed(2) + ")" +
+          ",inset 0 " + (-P.bevelSize * 1.4).toFixed(1) + "px " + (P.bevelSize * 2.4).toFixed(1) +
+          "px rgba(10,18,32," + (0.45 * bv).toFixed(2) + ")"
+        : "";
+      face.style.boxShadow = base + inset;
+    }
+  });
+  el("stage").style.perspective = P.perspective + "px";
+  output();
+}
+
+const CTRL_MAP = {};   // key -> 控件，用于按形态启用/禁用
+
+/* 按当前形态灰掉无关的滑块，避免调了没反应 */
+function syncModeControls() {
+  const isCase = P.mode === 'case';
+  const DISC_ONLY = ['thick', 'bevel', 'bevelSize', 'innerRing', 'innerDark', 'holeSize'];
+  DISC_ONLY.forEach(k => {
+    const el = CTRL_MAP[k];
+    if (!el) return;
+    el.disabled = isCase;
+    el.parentElement.style.opacity = isCase ? '.4' : '';
+    el.title = isCase ? '仅光盘形态生效' : '';
+  });
+  const cd = CTRL_MAP['caseDepth'];
+  if (cd) {
+    cd.disabled = !isCase;
+    cd.parentElement.style.opacity = isCase ? '' : '.4';
+    cd.title = isCase ? '' : '仅专辑盒形态生效';
+  }
+}
+/* ============ 面板生成 ============ */
+function buildControls() {
+  const box = el("controls");
+  box.innerHTML = "";
+  SCHEMA.forEach(([title, rows]) => {
+    const g = document.createElement("div");
+    g.className = "grp";
+    g.textContent = title;
+    box.appendChild(g);
+    rows.forEach(([key, label, min, max, step, unit]) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      const lb = document.createElement("label");
+      lb.textContent = label;
+      const inp = document.createElement("input");
+      inp.type = "range"; inp.min = min; inp.max = max; inp.step = step;
+      inp.value = P[key];
+      const val = document.createElement("span");
+      val.className = "v";
+      const fmt = (v) => {
+        const n = parseFloat(v);
+        return (step >= 1 ? n.toFixed(0) : n.toFixed(step < 0.05 ? 3 : 2)) + (unit || "");
+      };
+      val.textContent = fmt(P[key]);
+      inp.addEventListener("input", () => {
+        P[key] = parseFloat(inp.value);
+        val.textContent = fmt(P[key]);
+        if (key === "count") { idx = Math.min(idx, P.count - 1); }
+        layout(false);
+      });
+      CTRL_MAP[key] = inp;
+      row.appendChild(lb); row.appendChild(inp); row.appendChild(val);
+      box.appendChild(row);
+    });
+  });
+
+  const g = document.createElement("div");
+  g.className = "grp";
+  g.textContent = "顺序与缓动";
+  box.appendChild(g);
+
+  SELECTS.forEach(([key, label, opts]) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    const lb = document.createElement("label");
+    lb.textContent = label;
+    const sel = document.createElement("select");
+    opts.forEach(([v, t]) => {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = t;
+      if (P[key] === v) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", () => {
+      const v = sel.value;
+      P[key] = isNaN(Number(v)) ? v : Number(v);
+      if (key === "mode") {
+        discs.forEach(d => d.dom.remove());
+        discs.length = 0;
+        layout(true);
+        syncModeControls();
+      } else {
+        layout(false);
+      }
+    });
+    row.appendChild(lb); row.appendChild(sel);
+    box.appendChild(row);
+  });
+}
+
+/* ============ 参数输出 ============ */
+function snapshot() {
+  const o = {};
+  Object.keys(DEFAULTS).forEach(k => { o[k] = P[k]; });
+  o.index = idx;
+  return o;
+}
+
+function output() {
+  el("json").value = JSON.stringify(snapshot(), null, 2);
+}
+
+function toast(msg) {
+  const t = el("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove("show"), 1400);
+}
+
+el("copyBtn").addEventListener("click", () => {
+  const text = el("json").value;
+  const done = () => toast("已复制，发给对话即可");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => {
+      el("json").select(); document.execCommand("copy"); done();
+    });
+  } else {
+    el("json").select(); document.execCommand("copy"); done();
+  }
+});
+
+el("resetBtn").addEventListener("click", () => {
+  Object.assign(P, DEFAULTS);
+  idx = P.index;
+  discs.forEach(d => d.dom.remove());
+  discs.length = 0;
+  buildControls();
+  layout(true);
+  toast("已恢复默认");
+});
+
+/* ============ 交互 ============ */
+let lastWheel = 0;
+const stage = el("stage");
+
+stage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const now = Date.now();
+  if (now - lastWheel < 55) return;
+  lastWheel = now;
+  idx = ((idx + (e.deltaY > 0 ? 1 : -1)) % P.count + P.count) % P.count;
+  layout(false);
+}, { passive: false });
+
+stage.addEventListener("click", (e) => {
+  const dom = e.target.closest(".disc");
+  if (!dom) return;
+  const k = parseInt(dom.dataset.k, 10) || 0;
+  if (!k) { toast("选中第 " + (idx + 1) + " 张"); return; }
+  idx = ((idx + k) % P.count + P.count) % P.count;
+  layout(false);
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); idx = (idx + 1) % P.count; layout(false); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); idx = (idx - 1 + P.count) % P.count; layout(false); }
+});
+
+/* ============ 启动 ============ */
+buildControls();
+syncModeControls();
+layout(true);
+</script>
+</body>
+</html>

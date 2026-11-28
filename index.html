@@ -273,6 +273,19 @@
   .modal-btn.primary{background:#2f6fe0;}
   .modal-btn.primary:hover{background:#3d7ce8;}
 
+
+  /* ==================== PV 歌词画面（JIZURA 渲染桥 pv-live.html） ==================== */
+  #pvLayer{
+    position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;
+    background:#000;opacity:0;transition:opacity .45s ease;
+  }
+  #pvLayer.show{opacity:1}
+  #pvLayer iframe{
+    position:absolute;inset:0;width:100%;height:100%;border:0;
+    pointer-events:none;background:#000;display:block;
+  }
+  body.pv-on #lyricLayer{opacity:0 !important}
+  #pvModeBtn.on{background:rgba(79,155,255,.30) !important;border-color:rgba(79,155,255,.60) !important;color:#fff !important}
   #lyricLayer{
     position:fixed;inset:0;z-index:5; pointer-events:none;overflow:hidden;
     transition:opacity .35s ease;
@@ -1619,11 +1632,54 @@
   }  @media (max-height:560px){
     #bigView{ height:calc(100dvh - 10px) !important; max-height:calc(100dvh - 10px) !important; }
     .bv-foot{ padding-top:4px !important; padding-bottom:4px !important; }
-  }</style>
+  }
+  /* ==================== 大视口左边栏底部：版权声明 ==================== */
+  .bv-side{ display:flex !important; flex-direction:column !important; }
+  .bv-side-foot{
+    margin-top:auto !important; padding:10px 8px 2px !important; flex:0 0 auto !important;
+    border-top:1px solid rgba(20,32,48,.10) !important;
+  }
+  .bv-side-foot .lic-note{
+    font-size:9.5px; line-height:1.5; color:#93a3b8; margin-bottom:4px;
+  }
+  .bv-lic{
+    display:block; width:100%; text-align:left; background:none; border:0; padding:2px 0;
+    color:#7b8ca3; font-size:10px; line-height:1.5; cursor:pointer; font-family:inherit;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .bv-lic:hover{ color:#18222e; text-decoration:underline; }
+  #licModal{
+    position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:opacity .2s;
+  }
+  #licModal.visible{ opacity:1; pointer-events:auto; }
+  .lic-box{
+    width:min(560px, calc(100vw - 40px)); max-height:min(78vh, 620px); display:flex; flex-direction:column;
+    background:#fff; color:#111a24; border-radius:14px; padding:18px 20px;
+    box-shadow:0 20px 60px rgba(0,0,0,.45);
+  }
+  .lic-title{ font-size:15px; font-weight:700; margin-bottom:10px; flex:0 0 auto; }
+  .lic-body{
+    flex:1; overflow:auto; white-space:pre-wrap; word-break:break-word;
+    font:11.5px/1.65 ui-monospace, Consolas, monospace; color:#33415c;
+    background:#f6f7f9; border:1px solid rgba(20,32,48,.08); border-radius:10px; padding:12px; margin:0 0 12px;
+  }
+  .lic-close{
+    flex:0 0 auto; align-self:flex-end; background:#111827; color:#fff; border:0;
+    border-radius:8px; padding:8px 18px; font-size:13px; cursor:pointer; font-family:inherit;
+  }
+  .lic-close:hover{ background:#2b3440; }
+  @media (max-width: 760px){
+    .bv-side-foot{ display:none !important; }
+  }
+</style>
 
 </head>
 <body class="hide-past hide-future">
 <canvas id="c"></canvas>
+
+<!-- PV 歌词画面：懒加载 JIZURA 渲染桥，盖在雨幕之上、UI 之下 -->
+<div id="pvLayer"><iframe id="pvFrame" title="PV 歌词画面" allow="autoplay"></iframe></div>
 
 <button id="discBtnTop" type="button" title="3D 选歌" aria-label="3D 选歌">
   <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor"
@@ -1631,6 +1687,14 @@
     <path d="M6 9.5l6 6 6-6"/>
   </svg>
 </button>
+
+<div id="licModal">
+  <div class="lic-box">
+    <div class="lic-title" id="licTitle">版权与许可证</div>
+    <pre class="lic-body" id="licBody"></pre>
+    <button class="lic-close" id="licClose" type="button">关闭</button>
+  </div>
+</div>
 
 <div id="loginModal">
   <div class="modal-content" style="width:320px;">
@@ -1943,6 +2007,11 @@
       <button class="bv-nav" type="button" data-nav="settings">设置</button>
       <div class="bv-side-title">歌单</div>
       <div id="bvPlaylistBox"></div>
+      <div class="bv-side-foot">
+        <div class="lic-note">本页使用的第三方作品</div>
+        <button class="bv-lic" type="button" data-lic="jizura">PV 引擎 JIZURA · MIT</button>
+        <button class="bv-lic" type="button" data-lic="ncmapi">网易云音乐 API · MIT</button>
+      </div>
     </aside>
 
     <main class="bv-main">
@@ -2061,6 +2130,9 @@
     <button id="bbLyricBtn" class="bar-btn" title="显示 / 隐藏歌词" aria-label="显示或隐藏歌词"
             style="width:28px;height:28px;border-radius:8px">
       <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 6h11v2H4zm0 6h16v2H4z"/></svg>
+    </button>
+    <button id="pvModeBtn" class="bar-btn" title="打开 PV 歌词画面" aria-label="PV 歌词画面" style="width:28px;height:28px;border-radius:8px">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M10.2 9.4l4.6 2.6-4.6 2.6z" fill="currentColor" stroke="none"/></svg>
     </button>
     <button class="bar-btn" id="prevBtn" title="上一首" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
     <button class="bar-btn bar-play song-play-pause" id="barPlayPause" title="播放 / 暂停" aria-label="播放或暂停" disabled><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
@@ -3458,6 +3530,389 @@ const barLyricBtn = $('bbLyricBtn');
 const prevBtn = $('prevBtn'), nextBtn = $('nextBtn'), modeBtn = $('modeBtn');
 const rootStyle = document.documentElement.style;
 
+
+
+/* ==================== 第三方版权与 MIT 许可证 ==================== */
+const LICENSES = {
+  jizura: {
+    title: 'JIZURA 字面 — 文字PV自动编成工具',
+    text: [
+      'Copyright (c) 2026 hakoniwa',
+      '',
+      'MIT License',
+      '',
+      'Permission is hereby granted, free of charge, to any person obtaining a copy',
+      'of this software and associated documentation files (the "Software"), to deal',
+      'in the Software without restriction, including without limitation the rights',
+      'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell',
+      'copies of the Software, and to permit persons to whom the Software is',
+      'furnished to do so, subject to the following conditions:',
+      '',
+      'The above copyright notice and this permission notice shall be included in all',
+      'copies or substantial portions of the Software.',
+      '',
+      'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
+      'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,',
+      'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE',
+      'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER',
+      'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,',
+      'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE',
+      'SOFTWARE.',
+      '',
+      '项目主页：https://github.com/852wa/JIZURA',
+      '本播放器的 PV 歌词画面由上述项目的渲染引擎生成（已按 MIT 许可再分发）。'
+    ].join('\n')
+  },
+  ncmapi: {
+    title: '网易云音乐 API — api-enhanced',
+    text: [
+      'Copyright (c) NeteaseCloudMusicApi Enhanced contributors',
+      '上游项目 NeteaseCloudMusicApi：Copyright (c) Binaryify',
+      '',
+      'MIT License',
+      '',
+      'Permission is hereby granted, free of charge, to any person obtaining a copy',
+      'of this software and associated documentation files (the "Software"), to deal',
+      'in the Software without restriction, including without limitation the rights',
+      'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell',
+      'copies of the Software, and to permit persons to whom the Software is',
+      'furnished to do so, subject to the following conditions:',
+      '',
+      'The above copyright notice and this permission notice shall be included in all',
+      'copies or substantial portions of the Software.',
+      '',
+      'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
+      'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,',
+      'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE',
+      'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER',
+      'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,',
+      'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE',
+      'SOFTWARE.',
+      '',
+      '项目主页：https://github.com/neteasecloudmusicapienhanced/api-enhanced',
+      '上游项目：https://github.com/Binaryify/NeteaseCloudMusicApi',
+      '本播放器的音乐数据与登录接口由其部署实例提供。',
+      '',
+      '音乐与歌词的著作权归各自权利人所有，本页仅提供接口访问与可视化，不存储音源。'
+    ].join('\n')
+  }
+};
+function showLicense(key) {
+  const L = LICENSES[key];
+  if (!L) return;
+  const t = $('licTitle'), b = $('licBody'), m = $('licModal');
+  if (!t || !b || !m) return;
+  t.textContent = L.title;
+  b.textContent = L.text;
+  b.scrollTop = 0;
+  m.classList.add('visible');
+}
+function hideLicense() {
+  const m = $('licModal');
+  if (m) m.classList.remove('visible');
+}
+(function wireLicense() {
+  const close = $('licClose');
+  if (close) close.addEventListener('click', hideLicense);
+  const m = $('licModal');
+  if (m) m.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'licModal') hideLicense();
+  });
+  document.addEventListener('click', function (e) {
+    const b = e.target && e.target.closest ? e.target.closest('[data-lic]') : null;
+    if (b) { e.preventDefault(); showLicense(b.getAttribute('data-lic')); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') hideLicense();
+  });
+})();
+
+/* ==================== PV 歌词画面（JIZURA 渲染桥） ====================
+   把 pv-live.html（JIZURA 引擎打包成的无 UI 渲染桥）放进 iframe，
+   由播放器把「当前歌曲的 LRC + 播放时间」发给它，它逐帧画出文字 PV。
+   预设（风格/种子）按歌曲自动生成并记住，所以同一首歌每次画面一致。
+*/
+const PV_PAGE = 'pv-live.html';
+const PV_VER = '6';   // 渲染桥版本号：改了 pv-live.html 就 +1，避免 GitHub Pages 缓存旧文件
+let pvOn = localStorage.getItem('ncm_pv_mode') !== '0';   // 默认开启
+let pvReady = false, pvFrameEl = null, pvSongId = null, pvRaf = 0, pvWaitTimer = 0;
+
+function pvAspectForWindow() {
+  const r = Math.max(0.2, Math.min(5, (innerWidth || 16) / (innerHeight || 9)));
+  const opts = [['16:9', 16 / 9], ['21:9', 21 / 9], ['4:3', 4 / 3], ['1:1', 1], ['4:5', 4 / 5], ['3:4', 3 / 4], ['9:16', 9 / 16]];
+  let best = opts[0][0], bd = Infinity;
+  for (const [k, v] of opts) {
+    const d = Math.abs(Math.log(r) - Math.log(v));
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}function pvPresetFor(song) {
+  if (!song || song.id == null) return { seed: 20261129 };
+  const key = 'ncm_pv_preset_' + song.id;
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { p = null; }
+  if (!p || !isFinite(p.seed)) {
+    p = { seed: Math.floor(Math.random() * 1e9) };
+    try { localStorage.setItem(key, JSON.stringify(p)); } catch (e) {}
+  }
+  return p;
+}
+function pvBuildLrc(list) {
+  if (!Array.isArray(list) || !list.length) return '';
+  const out = [];
+  for (const l of list) {
+    if (!l || l.text == null || !isFinite(l.time)) continue;
+    const txt = String(l.text).replace(/\s+/g, ' ').trim();
+    if (!txt) continue;
+    const t = Math.max(0, l.time);
+    const mm = String(Math.floor(t / 60)).padStart(2, '0');
+    const ss = (t % 60).toFixed(2).padStart(5, '0');
+    out.push('[' + mm + ':' + ss + ']' + txt);
+  }
+  return out.join('\n');
+}
+function pvEnsureFrame() {
+  if (pvFrameEl && pvFrameEl.contentWindow) return pvFrameEl;
+  const f = $('pvFrame');
+  if (!f) return null;
+  pvFrameEl = f;
+  window.addEventListener('message', function (ev) {
+    const d = ev.data || {};
+    if (!d || !d.type) return;
+    if (d.type === 'pv-ready') {
+      pvReady = true;
+      const prefs = pvLabPrefs();
+      try { pvFrameEl.contentWindow.postMessage({ type: 'pv-quality', cap: (isFinite(prefs.quality) ? prefs.quality : 2) }, '*'); } catch (e) {}
+      pvMaybeLoad(true);
+    }
+    else if (d.type === 'pv-loaded') { pvReady = true; pvSync(); }
+    else if (d.type === 'pv-error') console.warn('[PV]', d.where, d.message);
+  });
+  f.src = PV_PAGE + '?embed=1&v=' + PV_VER;
+  return f;
+}
+/* ---------- 封面取色（决定 PV 配色与风格） ---------- */
+const PV_STYLE_HUES = {
+  noir: [30, 210], crimson: [345], caution: [50], magenta: [325], paper: [335, 25], hud: [190],
+  mint: [160], specimen: [40], transit: [210], blueprint: [215], rouge: [350], mono: [0],
+  sakura: [335], ocean: [200], sunset: [25], forest: [110], vapor: [280], newsprint: [40],
+  synth80: [310], kraft: [30], candy: [330], acid: [100], sumi: [15], gold: [45]
+};
+function pvRgb2hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, sa = 0;
+  if (mx !== mn) {
+    const d = mx - mn;
+    sa = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    else if (mx === g) h = ((b - r) / d + 2) / 6;
+    else h = ((r - g) / d + 4) / 6;
+  }
+  return [h, sa, l];
+}
+function pvHsl2rgb(h, sa, l) {
+  if (sa === 0) { const v = Math.round(l * 255); return [v, v, v]; }
+  const hue = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+  const q = l < 0.5 ? l * (1 + sa) : l + sa - l * sa, p = 2 * l - q;
+  return [Math.round(hue(p, q, h + 1 / 3) * 255), Math.round(hue(p, q, h) * 255), Math.round(hue(p, q, h - 1 / 3) * 255)];
+}
+const pvHexOf = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const pvLumOf = c => { const a = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+const pvSatOf = c => pvRgb2hsl(c[0], c[1], c[2])[1];
+const pvShiftOf = (c, dl, ds) => { const h = pvRgb2hsl(c[0], c[1], c[2]); return pvHsl2rgb(h[0], Math.max(0, Math.min(1, h[1] + (ds || 0))), Math.max(0, Math.min(1, h[2] + dl))); };
+const pvHex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+function pvCoverPalette(img) {
+  const S = 64, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const cx = cv.getContext('2d');
+  cx.drawImage(img, 0, 0, S, S);
+  const d = cx.getImageData(0, 0, S, S).data;
+  const buckets = new Map();
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 120) continue;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    const k = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    let o = buckets.get(k);
+    if (!o) { o = { r: 0, g: 0, b: 0, n: 0 }; buckets.set(k, o); }
+    o.r += r; o.g += g; o.b += b; o.n++;
+  }
+  const list = Array.from(buckets.values()).map(o => ({ c: [o.r / o.n, o.g / o.n, o.b / o.n], n: o.n })).sort((a, b) => b.n - a.n);
+  if (!list.length) return null;
+  const total = list.reduce((a, x) => a + x.n, 0);
+  const dom = list[0].c;
+  let accent = dom, bestSat = -1;
+  for (const x of list.slice(0, 10)) {
+    if (x.n / total < 0.04) continue;
+    const sa = pvSatOf(x.c);
+    if (sa > bestSat) { bestSat = sa; accent = x.c; }
+  }
+  if (bestSat < 0.12) accent = pvShiftOf(dom, 0.1, 0.45);
+  const alt = list.slice(0, 8).map(x => x.c).sort((a, b) => pvSatOf(b) - pvSatOf(a))[1] || pvShiftOf(accent, 0.1, -0.15);
+  const L = pvLumOf(dom), dark = L < 0.42;
+  const bg = dark ? pvShiftOf(dom, -Math.max(0, L - 0.10), -0.06) : pvShiftOf(dom, 0.55, -0.25);
+  const fg = dark ? pvShiftOf(dom, 0.78, -0.5) : pvShiftOf(dom, -0.62, -0.2);
+  return {
+    bg: pvHexOf(bg), fg: pvHexOf(fg), sub: pvHexOf(pvShiftOf(dom, dark ? 0.45 : -0.35, -0.1)),
+    accent: pvHexOf(accent), ghostA: pvHexOf(accent), ghostB: pvHexOf(alt), dominant: pvHexOf(dom)
+  };
+}
+
+/* 封面 URL → 取色结果（带 localStorage 缓存，同一首歌只算一次） */
+function pvPaletteFor(song) {
+  return new Promise(function (resolve) {
+    if (!song) return resolve(null);
+    const cacheKey = 'ncm_pv_cover_' + song.id;
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) { const o = JSON.parse(raw); if (o && o.pal) return resolve(o.pal); }
+    } catch (e) {}
+    const pic = (song.al && song.al.picUrl) || (song.album && song.album.picUrl) || (song.album && song.album.picUrl) || '';
+    if (!pic) return resolve(null);
+    const url = (typeof buildCoverUrl === 'function') ? buildCoverUrl(pic, '400y400') : pic;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    let done = false;
+    const finish = function (pal) {
+      if (done) return; done = true;
+      if (pal) { try { localStorage.setItem(cacheKey, JSON.stringify({ url: url, pal: pal })); } catch (e) {} }
+      resolve(pal);
+    };
+    img.onload = function () { try { finish(pvCoverPalette(img)); } catch (e) { finish(null); } };
+    img.onerror = function () { finish(null); };
+    img.src = url;
+    setTimeout(function () { if (!done) finish(null); }, 5000);
+  });
+}
+/* 按封面色相 + 随机度挑风格 */
+function pvStyleCandidates(pal, rand) {
+  const keys = Object.keys(PV_STYLE_HUES);
+  if (!pal) {
+    const shuffled = keys.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = t; }
+    return shuffled;
+  }
+  const hue = pvRgb2hsl.apply(null, pvHex2rgb(pal.accent))[0] * 360;
+  const scored = keys.map(function (k) {
+    let best = 180;
+    for (const h of PV_STYLE_HUES[k]) { let d = Math.abs(h - hue); if (d > 180) d = 360 - d; if (d < best) best = d; }
+    return { k: k, d: best };
+  }).sort(function (a, b) { return a.d - b.d; });
+  const n = Math.max(1, Math.min(scored.length, 1 + Math.round((rand || 0) * 9)));
+  return scored.slice(0, n).map(function (x) { return x.k; });
+}
+/* 实验室里保存的偏好（同源 localStorage 共享） */
+function pvLabPrefs() {
+  try { return JSON.parse(localStorage.getItem('pvlab_jizura_v1_last') || 'null') || {}; } catch (e) { return {}; }
+}
+
+function pvMaybeLoad(force) {
+  if (!pvOn || !currentSong) return;
+  const lrc = pvBuildLrc(currentLyrics);
+  if (!lrc) return;
+  const id = String(currentSong.id);
+  if (!force && pvSongId === id) return;
+  pvSongId = id;
+  const song = currentSong;
+  const preset = pvPresetFor(song);
+  const prefs = pvLabPrefs();
+  const rand = (isFinite(prefs.rand) ? prefs.rand : 0.35);
+  const ar = (song.artists && song.artists[0] && song.artists[0].name) ||
+             (song.ar && song.ar[0] && song.ar[0].name) || '';
+  const f = pvEnsureFrame();
+  if (!f) return;
+  pvPaletteFor(song).then(function (pal) {
+    if (pvSongId !== id || !pvOn) return;
+    let colors;
+    if (pal) {
+      const cOpts = prefs.colors || {};
+      colors = {
+        enabled: cOpts.enabled !== false,
+        bg: pal.bg, fg: pal.fg, sub: pal.sub,
+        accentOn: cOpts.accentOn !== false,
+        accent: pal.accent, ghostA: pal.ghostA, ghostB: pal.ghostB
+      };
+    }
+    let style = prefs.style || preset.style || '';
+    if (!style && pal) {
+      const cand = pvStyleCandidates(pal, rand);
+      style = cand[Math.floor(Math.random() * cand.length)];
+    }
+    const msg = {
+      type: 'pv-load',
+      lrc: lrc,
+      title: song.name || '',
+      artist: ar,
+      seed: preset.seed,
+      style: style || undefined,
+      colors: colors,
+      duration: (audio && isFinite(audio.duration) && audio.duration > 1) ? audio.duration : undefined,
+      aspect: pvAspectForWindow(),
+      fx: prefs.fx || undefined,
+      unify: !!(prefs.flags && prefs.flags.unify),
+      typeset: !!(prefs.flags && prefs.flags.typeset),
+      extra: !!(prefs.flags && prefs.flags.extra),
+      horror: !!(prefs.flags && prefs.flags.horror)
+    };
+    const send = function () { try { f.contentWindow.postMessage(msg, '*'); } catch (e) {} };
+    if (pvReady) { send(); return; }
+    if (pvWaitTimer) clearTimeout(pvWaitTimer);
+    pvWaitTimer = setTimeout(function () { if (pvOn && pvSongId === id) send(); }, 900);
+  });
+}
+
+function pvSync() {
+  if (!pvOn || !pvFrameEl) return;
+  try { pvFrameEl.contentWindow.postMessage({ type: 'pv-time', t: audio.currentTime || 0 }, '*'); } catch (e) {}
+}
+function pvLoop() {
+  pvRaf = 0;
+  if (!pvOn) return;
+  pvSync();
+  if (!audio.paused && !audio.ended) pvRaf = requestAnimationFrame(pvLoop);
+}
+function pvSetOn(on) {
+  pvOn = !!on;
+  try { localStorage.setItem('ncm_pv_mode', pvOn ? '1' : '0'); } catch (e) {}
+  document.body.classList.toggle('pv-on', pvOn);
+  const layer = $('pvLayer'), btn = $('pvModeBtn');
+  if (layer) layer.classList.toggle('show', pvOn);
+  if (btn) {
+    btn.classList.toggle('on', pvOn);
+    btn.title = pvOn ? '关闭 PV 歌词画面（P）' : '打开 PV 歌词画面（P）';
+  }
+  if (pvOn) {
+    pvEnsureFrame();
+    try { pvFrameEl.contentWindow.postMessage({ type: 'pv-resize', w: innerWidth, h: innerHeight }, '*'); } catch (e) {}
+    pvMaybeLoad(true);
+    pvLoop();
+  } else {
+    pvSongId = null; pvReady = false;
+    if (pvRaf) { cancelAnimationFrame(pvRaf); pvRaf = 0; }
+  }
+}
+/* ---------- PV 事件接线 ---------- */
+(function pvWire() {
+  const btn = $('pvModeBtn');
+  if (btn) btn.addEventListener('click', function () { pvSetOn(!pvOn); });
+  audio.addEventListener('play', function () { if (pvOn) { pvEnsureFrame(); pvMaybeLoad(true); pvLoop(); } });
+  audio.addEventListener('pause', function () { if (pvOn) pvSync(); });
+  audio.addEventListener('seeked', function () { if (pvOn) pvSync(); });
+  audio.addEventListener('loadedmetadata', function () { if (pvOn) pvMaybeLoad(true); });
+  window.addEventListener('resize', function () {
+    if (!pvOn || !pvFrameEl) return;
+    try { pvFrameEl.contentWindow.postMessage({ type: 'pv-resize', w: innerWidth, h: innerHeight }, '*'); } catch (e) {}
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P') pvSetOn(!pvOn);
+  });
+  document.body.classList.toggle('pv-on', pvOn);
+  if (pvOn) { const pb = pvModeBtn; if (pb) { pb.classList.add('on'); pb.title = '关闭 PV 歌词画面（P）'; } }
+})();
 const PLAY_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
 const MODE_ICON = {
@@ -4843,6 +5298,7 @@ function prepareLineReveal(lineEl, idx) {
 
 function renderLyrics(lyrics) {
   currentLyrics = lyrics || []; currentLyricIndex = -99; lyricScroll.innerHTML = '';
+  try { pvMaybeLoad(); } catch (e) {}
   if (!currentLyrics.length) {
     const div = document.createElement('div');
     div.className = 'lyric-line lyric-empty'; div.textContent = '暂无歌词';
