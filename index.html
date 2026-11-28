@@ -1673,6 +1673,24 @@
   @media (max-width: 760px){
     .bv-side-foot{ display:none !important; }
   }
+
+  /* ==================== 微信内置浏览器提示 ==================== */
+  #wxTip{
+    position:fixed; left:50%; top:10px; transform:translateX(-50%);
+    z-index:9998; max-width:min(560px, 92vw); box-sizing:border-box;
+    padding:12px 16px 12px; border-radius:12px;
+    background:rgba(24,14,10,.94); color:#ffe8d6;
+    border:1px solid rgba(255,150,80,.45); box-shadow:0 12px 34px rgba(0,0,0,.5);
+    font:12.5px/1.7 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:none;
+  }
+  #wxTip.show{ display:block; }
+  #wxTip b{ color:#ffb163; }
+  #wxTip .close{
+    position:absolute; right:8px; top:6px; width:22px; height:22px; padding:0;
+    background:none; border:0; color:#c9a98f; font-size:16px; line-height:1;
+    cursor:pointer;
+  }
 </style>
 
 </head>
@@ -3656,6 +3674,41 @@ function hideLicense() {
 })();
 
 
+
+
+/* ==================== 微信内置浏览器提示 ====================
+   微信内打开 github.io 这类未备案域名，经常被拦成"已停止访问"，
+   或者点外链时被带去微信安全中心/其它页面。这里明确提示用浏览器打开。 */
+(function wechatTip() {
+  const ua = navigator.userAgent || '';
+  if (!/MicroMessenger/i.test(ua)) return;
+  const tip = document.createElement('div');
+  tip.id = 'wxTip';
+  tip.innerHTML =
+    '<button class="close" type="button" aria-label="关闭">×</button>' +
+    '<b>建议用浏览器打开</b><br>' +
+    '微信内置浏览器会拦截或跳转未备案的站点，可能把你带到奇怪页面。<br>' +
+    '请点右上角 <b>···</b> → <b>在浏览器中打开</b>（iOS 选 Safari）。' +
+    '<br><span style="opacity:.72">本站不采集任何信息，播放器与 PV 都在本地运行。</span>';
+  document.body.appendChild(tip);
+  tip.classList.add('show');
+  const close = tip.querySelector('.close');
+  if (close) close.addEventListener('click', function () { tip.classList.remove('show'); });
+  // 8 秒后自动淡出（不阻挡操作）
+  setTimeout(function () { tip.classList.remove('show'); }, 9000);
+  // 微信里点外部链接：明确提示，而不是静默跳走
+  document.addEventListener('click', function (e) {
+    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    let u;
+    try { u = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+    if (u.origin === location.origin) return;
+    e.preventDefault();
+    tip.classList.add('show');
+    const box = tip.querySelector('.close');
+    if (box) box.click();
+  }, true);
+})();
 
 /* ==================== 外链安全拦截 ====================
    页面内任何 <a href="http(s)://其他站点"> 点击都会被拦下并提示，
