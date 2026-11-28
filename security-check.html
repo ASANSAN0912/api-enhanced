@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>部署完整性自检 — NOISE-FREE</title>
+<style>
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#f5f6f8;color:#111a24;
+    font:14px/1.7 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:#6b7280;font-size:12.5px;margin-bottom:16px}
+  .card{background:#fff;border:1px solid rgba(20,32,48,.10);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid rgba(20,32,48,.07);vertical-align:top}
+  th{color:#6b7280;font-weight:500;font-size:11.5px}
+  code{font:11.5px/1.5 ui-monospace,Consolas,monospace;word-break:break-all;background:#f3f4f6;
+    padding:1px 4px;border-radius:4px}
+  .ok{color:#0f7b32;font-weight:600}
+  .bad{color:#b91c1c;font-weight:600}
+  .wait{color:#b45309}
+  #log{font:11.5px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:#33415c;
+    background:#f8f9fb;border-radius:8px;padding:10px;max-height:260px;overflow:auto}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button{border:1px solid rgba(20,32,48,.14);background:#fff;border-radius:8px;padding:7px 14px;
+    font-size:13px;cursor:pointer;font-family:inherit}
+  button.primary{background:#111827;color:#fff;border-color:#111827}
+  button:active{transform:translateY(1px)}
+  .tip{font-size:12px;color:#6b7280}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>部署完整性自检</h1>
+  <div class="sub">对比线上文件与本地可信版本的 SHA-256；并扫描可疑跳转代码。全部在浏览器本地完成，不上传任何数据。</div>
+
+  <div class="card">
+    <table id="result">
+      <thead><tr><th style="width:30%">文件</th><th style="width:14%">大小</th><th style="width:16%">哈希比对</th><th>说明</th></tr></thead>
+      <tbody><tr><td>index.html</td><td colspan="3" class="wait">检测中…</td></tr></tbody>
+    </table>
+    <div class="btns">
+      <button id="run" class="primary" type="button">重新检测</button>
+      <button id="copy" type="button">复制结果</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:12px;color:#6b7280;margin-bottom:6px">可疑代码扫描（每个文件里是否出现跳转/混淆特征）</div>
+    <div id="scan" class="tip">检测中…</div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:12px;color:#6b7280;margin-bottom:6px">详细日志</div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ====== 可信版本（本地已知良好文件的 SHA-256，全部大写十六进制） ====== */
+const EXPECT = {
+  'index.html':   'D6AED7B0625DB78D59D09ED9BA5824B20F051508F0CEFBFE6EAC43A45E1BDE2B',
+  'pv-live.html': '06D84D004296C05A7F99F5FB57563A2D8366369A62351E925FEC7ECA6847DCE7',
+  'pv-lab.html':  '0F3CEBCACD27575174AF9AFB7E612B68EF10C3C93738BCC8FA90BF9AFEE00D05'
+};
+const SUS = [
+  ['location.href =', /location\.href\s*=/g],
+  ['location.replace', /location\.replace\s*\(/g],
+  ['window.open(', /window\.open\s*\(/g],
+  ['top.location', /top\.location/g],
+  ['eval(', /(^|[^.\w])eval\s*\(/g],
+  ['new Function(', /new\s+Function\s*\(/g],
+  ['atob(', /atob\s*\(/g],
+  ['document.write(', /document\.write\s*\(/g],
+  ['外部 <script src>', /<script[^>]+src\s*=\s*["']https?:\/\//gi]
+];
+
+const logEl = () => document.getElementById('log');
+const log = (m) => { logEl().textContent += m + '\n'; logEl().scrollTop = 1e9; };
+function hex(buf) {
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+async function sha256(text) {
+  let buf;
+  if (typeof text === 'string') buf = new TextEncoder().encode(text);
+  else buf = text;
+  return hex(await crypto.subtle.digest('SHA-256', buf));
+}
+async function fetchText(file) {
+  const url = file + '?_hs=' + Date.now();
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return await res.text();
+}
+async function run() {
+  const tbody = document.querySelector('#result tbody');
+  const scanEl = document.getElementById('scan');
+  tbody.innerHTML = '';
+  scanEl.innerHTML = '';
+  logEl().textContent = '';
+
+  const rows = [];
+  const scanRows = [];
+  for (const file of Object.keys(EXPECT)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td><code>' + file + '</code></td><td class="wait">…</td><td class="wait">检测中</td><td class="tip"></td>';
+    tbody.appendChild(tr);
+    try {
+      const text = await fetchText(file);
+      const bytes = new TextEncoder().encode(text).length;
+      const h = await sha256(text);
+      const exp = (EXPECT[file] || '').toUpperCase();
+      const same = exp && h === exp;
+      tr.children[1].textContent = bytes.toLocaleString() + ' B';
+      tr.children[1].className = '';
+      tr.children[2].innerHTML = same ? '<span class="ok">✅ 一致</span>' : '<span class="bad">❌ 不一致</span>';
+      tr.children[3].className = 'tip';
+      tr.children[3].innerHTML = same ? '' : '线上与本地可信版本不同，见下方哈希';
+      rows.push({ file, bytes, h, exp, same });
+
+      // 可疑代码扫描
+      const hits = [];
+      for (const [name, re] of SUS) {
+        re.lastIndex = 0;
+        const m = text.match(re);
+        if (m && m.length) hits.push(name + ' × ' + m.length);
+      }
+      scanRows.push({ file, hits });
+    } catch (e) {
+      tr.children[1].textContent = '—';
+      tr.children[2].innerHTML = '<span class="bad">读取失败</span>';
+      tr.children[3].className = 'tip';
+      tr.children[3].textContent = String(e.message || e);
+      log('❌ ' + file + ' 读取失败：' + (e.message || e));
+      scanRows.push({ file, hits: ['读取失败'] });
+    }
+  }
+
+  scanEl.innerHTML = scanRows.map(r => {
+    const bad = r.hits.length > 0;
+    return '<div>' + (bad ? '<span class="bad">⚠️ ' : '<span class="ok">✅ ') + r.file + '</span>：' +
+      (bad ? r.hits.join('，') : '无跳转/混淆特征') + '</div>';
+  }).join('');
+
+  for (const r of rows) {
+    log('文件：' + r.file);
+    log('  大小：' + r.bytes + ' 字节');
+    log('  线上 SHA-256：' + r.h);
+    log('  可信 SHA-256：' + (r.exp || '(未登记)'));
+    log('  结论：' + (r.same ? '一致 ✅' : '不一致 ❌'));
+    log('');
+  }
+  const allOk = rows.length === Object.keys(EXPECT).length && rows.every(r => r.same);
+  log(allOk ? '=== 全部一致：线上文件与本地可信版本相同 ===' : '=== 存在不一致：请立刻回滚（重新上传本地可信文件） ===');
+}
+
+document.getElementById('run').addEventListener('click', run);
+document.getElementById('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(logEl().textContent);
+    document.getElementById('copy').textContent = '已复制 ✓';
+    setTimeout(() => { document.getElementById('copy').textContent = '复制结果'; }, 1500);
+  } catch (e) {}
+});
+run();
+</script>
+</body>
+</html>

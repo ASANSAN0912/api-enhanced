@@ -183,6 +183,25 @@
   #pvSwatch span{width:26px;height:26px;border-radius:6px;border:1px solid rgba(0,0,0,.12);cursor:pointer;position:relative}
   #pvSwatch span.on{outline:2px solid #111827;outline-offset:1px}
   #pvCoverInfo{font-size:11px;color:#6b7280;margin-bottom:6px}
+
+  /* ---------- 禁用部件 ---------- */
+  #pvPartsGroups .pg{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:11.5px}
+  #pvPartsGroups .pg .nm{width:46px;flex:0 0 auto;color:#374151}
+  #pvPartsGroups .pg .ct{flex:1;color:#9ca3af;font-size:11px}
+  #pvPartsGroups .pg button{border:1px solid rgba(18,28,42,.14);background:#fff;border-radius:5px;
+    padding:2px 7px;font-size:10.5px;cursor:pointer;color:#374151}
+  #pvPartsGroups .pg button:hover{background:#f3f4f6}
+  #pvPartsSearch{width:100%;background:#fff;color:#111827;border:1px solid rgba(18,28,42,.14);
+    border-radius:6px;padding:5px 8px;font-size:12px;margin:6px 0}
+  #pvPartsList{max-height:190px;overflow:auto;display:flex;flex-wrap:wrap;gap:5px;padding:2px}
+  #pvPartsList span{border:1px solid rgba(18,28,42,.14);background:#fff;color:#374151;border-radius:12px;
+    padding:2px 8px;font-size:10.5px;cursor:pointer;user-select:none}
+  #pvPartsList span.off{background:#fee2e2;border-color:#fca5a5;color:#991b1b;text-decoration:line-through}
+  #pvPartsList span small{color:#9ca3af;font-size:9px;margin-left:3px}
+  #pvPartsQuick{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+  #pvPartsQuick button{border:1px solid rgba(18,28,42,.14);background:#fff;border-radius:6px;
+    padding:3px 8px;font-size:11px;cursor:pointer;color:#374151}
+  #pvPartsQuick button:hover{background:#f3f4f6}
 </style>
 </head>
 <body>
@@ -191,7 +210,7 @@
 <div id="stage">
     <div id="bgLayer"></div>
     <div id="lyr"></div>
-    <div id="pvStage"><iframe id="pvFrame" title="JIZURA PV 预览" src="pv-live.html?embed=1&v=6"></iframe></div>
+    <div id="pvStage"><iframe id="pvFrame" title="JIZURA PV 预览" src="pv-live.html?embed=1&v=10"></iframe></div>
     <div id="meta">预设 <b id="mpreset">1</b> / <span id="mtotal">1</span> · 行 <b id="mline">1</b></div>
   </div>
 
@@ -263,7 +282,20 @@
         <option value="2">省电（关色差重影）</option>
         <option value="3">最低（模糊背景可用）</option>
       </select>
-    </div>    <div class="row"><label>随机度</label><input type="range" id="pvRand" min="0" max="1" step="0.05" value="0.35" style="flex:1"><span class="v" id="pvRandV">0.35</span></div>
+    </div>
+    <div style="font-size:11px;color:#6b7280;margin:10px 0 4px">禁用部件（关掉不想出现的特效）</div>
+    <div id="pvPartsGroups"></div>
+    <div id="pvPartsQuick">
+      <button type="button" data-pq="glitch">禁故障类</button>
+      <button type="button" data-pq="decor">禁装饰</button>
+      <button type="button" data-pq="fx">禁画面特效</button>
+      <button type="button" data-pq="trans">禁转场</button>
+      <button type="button" data-pq="reset">全部恢复</button>
+    </div>
+    <input id="pvPartsSearch" placeholder="搜索部件名（如 glitch / ring / sticker）" spellcheck="false">
+    <div id="pvPartsList"></div>
+    <div id="pvPartsInfo" style="font-size:10.5px;color:#9ca3af;margin:2px 0 6px"></div>
+    <div class="row"><label>随机度</label><input type="range" id="pvRand" min="0" max="1" step="0.05" value="0.35" style="flex:1"><span class="v" id="pvRandV">0.35</span></div>
     <div class="pv-chips" id="pvColorOpts">
       <span class="pv-chip on" data-col="enabled">用封面底色/文字色</span>
       <span class="pv-chip on" data-col="accentOn">用封面强调色/色差</span>
@@ -2498,7 +2530,7 @@ const JZ_STYLES = [
 ];
 const JZ_MOODS = ['glitch','calm','pop','graphic','editorial','emotional','horror'];
 const JZ_MOOD_CN = { glitch:'故障', calm:'安静', pop:'波普', graphic:'图形', editorial:'编排', emotional:'情绪', horror:'恐怖' };
-const JZ_FLAGS = [['unify','统一感'], ['typeset','文字整列'], ['extra','额外部件'], ['wa','和风'], ['typo','文字PV'], ['kinetic','动态'], ['horror','恐怖部件']];
+const JZ_FLAGS = [['unify','统一感'], ['typeset','文字整列'], ['norepeat','不重复部件'], ['extra','额外部件'], ['wa','和风'], ['typo','文字PV'], ['kinetic','动态'], ['horror','恐怖部件']];
 const JZ_FX = [['motion','动效'], ['glitch','故障'], ['chroma','色差'], ['decor','装饰'], ['density','密度'], ['texture','质感'], ['bgSwitch','切背景']];
 const JZ_KEY = 'pvlab_jizura_v1';
 const JZ_DEFAULT_LRC = [
@@ -2585,6 +2617,7 @@ function jzBuildPanel() {
     if (d.type === 'pv-ready') {
       JZ.ready = true;
       jzOut('渲染桥已就绪');
+            jzPost({ type: 'pv-parts' });
       if (JZ.pending) { JZ.pending = false; jzApply(true); }
     }
     else if (d.type === 'pv-loaded') {
@@ -2594,6 +2627,17 @@ function jzBuildPanel() {
       jzPost({ type:'pv-resize', w: jzFrame().clientWidth, h: jzFrame().clientHeight });
       jzApplyPaused(0);
     } else if (d.type === 'pv-error') { jzOut('❌ ' + (d.where || '') + ' ' + (d.message || '')); }
+    else if (d.type === 'pv-parts') {
+      JZ_PARTS.parts = d.parts; JZ_PARTS.enabled = d.enabled;
+      jzBuildParts();
+      jzEl('pvPartsGroups').querySelectorAll('[data-ct]').forEach(function (el) {
+        var g = el.getAttribute('data-ct');
+        var list = (d.parts[g] || []);
+        var offs = jzOffSet();
+        var offN = list.filter(function (p) { return offs[g + ':' + p.key]; }).length;
+        el.textContent = (list.length - offN) + '/' + list.length;
+      });
+    }
   });
   window.addEventListener('resize', function(){
     if (!JZ.ready) return;
@@ -2776,6 +2820,98 @@ function jzBindCover() {
   if (ap) ap.addEventListener('click', jzApplyPalette);
 }
 
+
+/* ==================== 禁用部件 ==================== */
+const JZ_GROUPS_CN = { layout: '布局', enter: '入场', exit: '退场', hold: '停留', decor: '装饰', treat: '着色', bg: '背景', cam: '运镜', fx: '特效', trans: '转场' };
+const JZ_WIRES = [];   // 待发送的禁用清单（"g:k"）
+const JZ_PARTS = { parts: null, enabled: null };   // 引擎回报的部件清单
+
+function jzOffSet() {
+  try { return JSON.parse(localStorage.getItem('pvlab_parts_off') || '{}') || {}; } catch (e) { return {}; }
+}
+function jzOffSave(o) {
+  try { localStorage.setItem('pvlab_parts_off', JSON.stringify(o)); } catch (e) {}
+}
+function jzOffSync() {
+  JZ_WIRES.length = 0;
+  const o = jzOffSet();
+  Object.keys(o).forEach(function (k) { if (o[k]) JZ_WIRES.push(k); });
+  const info = jzEl('pvPartsInfo');
+  if (info) info.textContent = JZ_WIRES.length ? ('已禁用 ' + JZ_WIRES.length + ' 个部件') : '没有禁用任何部件';
+}
+
+function jzBuildParts() {
+  const box = jzEl('pvPartsGroups');
+  if (!box) return;
+  const keys = ['layout', 'enter', 'exit', 'hold', 'decor', 'treat', 'bg', 'cam', 'fx', 'trans'];
+  box.innerHTML = keys.map(function (g) {
+    const p = JZ_PARTS.parts && JZ_PARTS.parts[g];
+    const total = p ? p.length : 0;
+    return '<div class="pg" data-g="' + g + '"><span class="nm">' + (JZ_GROUPS_CN[g] || g) + '</span>' +
+      '<span class="ct" data-ct="' + g + '">' + (total ? total + ' 个' : '…') + '</span>' +
+      '<button type="button" data-gall="' + g + '" data-val="0">全禁</button>' +
+      '<button type="button" data-gall="' + g + '" data-val="1">全开</button></div>';
+  }).join('');
+
+  box.querySelectorAll('[data-gall]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const g = b.getAttribute('data-gall'), on = b.getAttribute('data-val') === '1';
+      const o = jzOffSet();
+      const list = (JZ_PARTS.parts && JZ_PARTS.parts[g]) || [];
+      if (on) { list.forEach(function (p) { delete o[g + ':' + p.key]; }); }
+      else { list.forEach(function (p) { o[g + ':' + p.key] = 1; }); }
+      jzOffSave(o); jzRenderPartsList(); jzOffSync();
+    });
+  });
+
+  jzEl('pvPartsQuick').addEventListener('click', function (e) {
+    const b = e.target.closest('button[data-pq]');
+    if (!b) return;
+    const q = b.getAttribute('data-pq');
+    const o = jzOffSet();
+    if (q === 'reset') { jzOffSave({}); jzRenderPartsList(); jzOffSync(); return; }
+    const groups = q === 'trans' ? ['trans'] : q === 'decor' ? ['decor'] : q === 'fx' ? ['fx'] : ['fx', 'decor'];
+    groups.forEach(function (g) {
+      ((JZ_PARTS.parts && JZ_PARTS.parts[g]) || []).forEach(function (p) {
+        const name = (p.key + ' ' + p.name).toLowerCase();
+        if (q === 'glitch' ? /glitch|scan|slice|noise|tear|rgb|aberr/.test(name) : true) o[g + ':' + p.key] = 1;
+      });
+    });
+    jzOffSave(o); jzRenderPartsList(); jzOffSync();
+  });
+
+  jzEl('pvPartsSearch').addEventListener('input', jzRenderPartsList);
+  jzRenderPartsList();
+  jzOffSync();
+}
+
+function jzRenderPartsList() {
+  const box = jzEl('pvPartsList');
+  if (!box) return;
+  const q = (jzEl('pvPartsSearch').value || '').trim().toLowerCase();
+  const o = jzOffSet();
+  const rows = [];
+  const groups = ['layout', 'enter', 'exit', 'hold', 'decor', 'treat', 'bg', 'cam', 'fx', 'trans'];
+  groups.forEach(function (g) {
+    ((JZ_PARTS.parts && JZ_PARTS.parts[g]) || []).forEach(function (p) {
+      const label = (p.key + ' ' + (p.name || '')).toLowerCase();
+      if (q && label.indexOf(q) < 0) return;
+      const off = !!o[g + ':' + p.key];
+      rows.push('<span data-pk="' + g + ':' + p.key + '" class="' + (off ? 'off' : '') + '" title="' + (p.name || p.key) + '">' +
+        p.key + '<small>' + g + '</small></span>');
+    });
+  });
+  box.innerHTML = rows.join('') || '<div style="font-size:11px;color:#9ca3af">没有匹配的部件</div>';
+  box.querySelectorAll('[data-pk]').forEach(function (sp) {
+    sp.addEventListener('click', function () {
+      const k = sp.getAttribute('data-pk');
+      const oo = jzOffSet();
+      if (oo[k]) delete oo[k]; else oo[k] = 1;
+      jzOffSave(oo); sp.classList.toggle('off'); jzOffSync();
+    });
+  });
+}
+
 function jzOut(msg) { const o = jzEl('pvOut'); if (o) o.textContent = msg; }
 
 function jzReadCfg() {
@@ -2796,7 +2932,9 @@ function jzReadCfg() {
     fx: fx,
     colors: JZ_PAL.colors || null,
     rand: parseFloat(jzEl('pvRand').value) || 0,
+      off: JZ_WIRES.slice(),
     quality: parseInt(jzEl('pvQuality').value, 10) || 0,
+    off: JZ_WIRES.slice(),
     cover: (jzEl('pvCoverUrl').value || '').trim()
   };
 }
@@ -2806,6 +2944,7 @@ function jzWriteCfg(cfg) {
   if (cfg.cover) { jzEl('pvCoverUrl').value = cfg.cover; jzLoadCover(cfg.cover); }
   if (cfg.rand != null) { jzEl('pvRand').value = cfg.rand; jzEl('pvRandV').textContent = Number(cfg.rand).toFixed(2); }
   if (cfg.quality != null) jzEl('pvQuality').value = String(cfg.quality);
+  if (cfg.off) { const o = {}; cfg.off.forEach(function (k) { o[k] = 1; }); jzOffSave(o); jzRenderPartsList(); jzOffSync(); }
   if (cfg.lrc) jzEl('pvLrc').value = cfg.lrc;
   if (cfg.style !== undefined) jzEl('pvStyle').value = cfg.style;
   if (cfg.seed != null) jzEl('pvSeed').value = String(cfg.seed);
@@ -2844,6 +2983,7 @@ function jzApply(resetTime) {
     wa: cfg.flags.wa !== false,
     kinetic: cfg.flags.kinetic !== false,
     horror: !!cfg.flags.horror,
+    norepeat: !!cfg.flags.norepeat,
     fx: cfg.fx,
     colors: JZ_PAL.colors || undefined,
     rand: parseFloat(jzEl('pvRand').value) || 0
@@ -2941,6 +3081,8 @@ function jzExport() {
 /* ---- 初始化 ---- */
 jzBuildPanel();
 jzBindCover();
+jzBuildParts();
+jzOffSync();
 try {
   const last = JSON.parse(localStorage.getItem(JZ_KEY + '_last') || 'null');
   if (last) jzWriteCfg(last);
