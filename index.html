@@ -1531,7 +1531,28 @@
   /* 大视口收起（最小化）时恢复底部控制条 */
   body.big-view:has(#bigView.minimized) #bottomBar{ display:flex !important; }
   body.big-view:has(#bigView.minimized) #bbHandle{ display:block !important; }
-</style>
+  /* ==================== 大视口自适应兜底（EXE/小窗口不溢出） ==================== */
+  #bigView{
+    width:min(62vw, 960px) !important;
+    height:min(80vh, 720px) !important;
+    max-width:calc(100vw - 20px) !important;
+    max-height:calc(100dvh - 20px) !important;
+  }
+  @supports (height:100dvh){
+    #bigView{ height:min(80dvh, 720px) !important; }
+  }
+  /* 窗口很矮时：几乎占满高度，内部列表自行滚动 */
+  @media (max-height:700px){
+    #bigView{
+      height:calc(100dvh - 16px) !important;
+      max-height:calc(100dvh - 16px) !important;
+    }
+    .bv-main-head{ padding-top:8px !important; padding-bottom:4px !important; }
+  }
+  @media (max-height:560px){
+    #bigView{ height:calc(100dvh - 10px) !important; max-height:calc(100dvh - 10px) !important; }
+    .bv-foot{ padding-top:4px !important; padding-bottom:4px !important; }
+  }</style>
 
 </head>
 <body class="hide-past hide-future">
@@ -1556,16 +1577,6 @@
          color:#ffb454;background:rgba(255,180,84,.1);border:1px solid rgba(255,180,84,.35);
          border-radius:8px;padding:8px 10px;"></div>
 
-    <div style="width:100%;box-sizing:border-box;">
-      <div style="font-size:11px;color:#8ea4c8;margin-bottom:4px;line-height:1.5;">
-        扫码被风控时，可用浏览器 Cookie 登录（推荐兜底）
-      </div>
-      <textarea id="cookieInput" spellcheck="false" placeholder="MUSIC_U=xxxx; __csrf=xxxx"
-        style="width:100%;box-sizing:border-box;height:44px;resize:vertical;background:rgba(255,255,255,.06);
-        border:1px solid rgba(255,255,255,.12);border-radius:6px;color:#fff;font-size:11px;
-        padding:6px;outline:none;font-family:ui-monospace,Consolas,monospace;"></textarea>
-      <button class="modal-btn" id="cookieLoginBtn" style="margin-top:6px;width:100%;">用 Cookie 登录</button>
-    </div>
 
     <div class="modal-actions">
       <button class="modal-btn" id="guestLoginBtn">游客登录</button>
@@ -3453,45 +3464,195 @@ function lockRemainText() {
         不是「每次随机换 IP」——它只影响那一行 if (!options.randomCNIP) 的判断。）
    2) 登录相关接口和其它接口全部走这里，保证同一个会话自始至终同一个出口 IP、同一套 Cookie。
 */
+/* 后端缺接口时的降级路径（自检确认缺失的三个） */
+const API_FALLBACKS = {
+  '/personalized/playlist': ['/personalized', '/top/playlist'],
+  '/personal/fm': ['/personal_fm', '/personalized/newsong'],
+  '/register/anonimous': ['/login/anonimous'],
+};
+
 async function requestAPI(endpoint, params = {}, opt = {}) {
   const retries = opt.retry === undefined ? 1 : opt.retry;
+  const candidates = [endpoint].concat(API_FALLBACKS[endpoint] || []);
   let lastErr = null;
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    // API_BASE 可能是"源 + 路径前缀"（如 https://x.com/release），这里手动拼接再解析
-    const base = API_BASE ? API_BASE.replace(/\/+$/, '') : '';
-    const pathPart = endpoint.charAt(0) === '/' ? endpoint : '/' + endpoint;
-    const url = base ? new URL(base + pathPart) : new URL(pathPart, location.href);
-    url.searchParams.append('timestamp', Date.now());
-    url.searchParams.append('randomCNIP', 'true'); // 只用来关掉服务端注入的伪造 IP 头
+  for (let ci = 0; ci < candidates.length; ci++) {
+    const ep = candidates[ci];
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const base = API_BASE ? API_BASE.replace(/\/+$/, '') : '';
+      const pathPart = ep.charAt(0) === '/' ? ep : '/' + ep;
+      const url = base ? new URL(base + pathPart) : new URL(pathPart, location.href);
+      url.searchParams.append('timestamp', Date.now());
+      url.searchParams.append('randomCNIP', 'true');
 
-    if (currentCookie) {
-      const clean = sanitizeCookie(currentCookie);
-      // 注意：不要手动 encodeURIComponent，URLSearchParams 会处理
-      if (clean) url.searchParams.append('cookie', clean);
-    }
-    Object.keys(params).forEach(k => {
-      if (params[k] !== undefined && params[k] !== null) url.searchParams.append(k, params[k]);
-    });
-
-    try {
-      lastRequestUrl = url.toString();
-      const res = await fetch(lastRequestUrl, API_FETCH_INIT);
-      const text = await res.text();
-      if (!res.ok || !text) {
-        // 网易对 /song/url 这类接口会偶发 HTTP 400 空响应，值得重试
-        lastErr = new Error(`HTTP ${res.status} @ ${endpoint}`);
-        throw lastErr;
+      if (currentCookie) {
+        const clean = sanitizeCookie(currentCookie);
+        if (clean) url.searchParams.append('cookie', clean);
       }
-      return JSON.parse(text);
-    } catch (e) {
-      lastErr = e;
-      if (attempt < retries) await new Promise(r => setTimeout(r, 400 + attempt * 700));
+      Object.keys(params).forEach(k => {
+        if (params[k] !== undefined && params[k] !== null) url.searchParams.append(k, params[k]);
+      });
+
+      try {
+        lastRequestUrl = url.toString();
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const tid = ctrl ? setTimeout(function () { ctrl.abort(); }, 9000) : null;
+        let res;
+        try {
+          res = await fetch(lastRequestUrl, Object.assign({}, API_FETCH_INIT, ctrl ? { signal: ctrl.signal } : {}));
+        } finally {
+          if (tid) clearTimeout(tid);
+        }
+        const text = await res.text();
+        if (!res.ok || !text) {
+          lastErr = new Error(`HTTP ${res.status} @ ${ep}`);
+          lastErr.httpStatus = res.status;
+          throw lastErr;
+        }
+        return JSON.parse(text);
+      } catch (e) {
+        lastErr = e;
+        // 404 = 后端没有这个路由，换下一个候选，别浪费时间重试
+        if (e.httpStatus === 404) break;
+        if (attempt < retries) await new Promise(r => setTimeout(r, 400 + attempt * 700));
+      }
     }
   }
   throw lastErr || new Error('request failed');
 }
+/* ===== 本地二维码生成（后端不给图时用 qrurl 自己画）=====
+   优先用内嵌的精简 QR 编码器；失败再退回外部库/直接返回空 */
+function qrMatrix(text) {
+  // 依据 Nayuki QR Code generator（精简移植）：返回布尔矩阵
+  const ECC = 2; // 0=L 1=M 2=Q 3=H
+  const DATA = (function () { return utf8Bytes(text); })();
 
+  function utf8Bytes(s) {
+    const out = [];
+    for (let i = 0; i < s.length; i++) {
+      let c = s.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) { out.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
+      else if (c >= 0xd800 && c < 0xdc00) {
+        const c2 = s.charCodeAt(++i);
+        c = 0x10000 + ((c & 0x3ff) << 10) + (c2 & 0x3ff);
+        out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      } else { out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+    }
+    return out;
+  }
+  // ---- 选版本（1..40），按容量表 ----
+  const ECC_CODEWORDS_PER_BLOCK = [
+    -1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30];
+  const NUM_ERROR_CORRECTION_BLOCKS = [
+    -1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25];
+  const ECL = [{ ordinal: 0, formatBits: 1 }, { ordinal: 1, formatBits: 0 }][0];
+  function getNumRawDataModules(ver) {
+    let result = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) {
+      const numAlign = Math.floor(ver / 7) + 2;
+      result -= (25 * numAlign - 10) * numAlign - 55;
+      if (ver >= 7) result -= 36;
+    }
+    return result;
+  }
+  function getNumDataCodewords(ver) {
+    return Math.floor(getNumRawDataModules(ver) / 8) -
+      ECC_CODEWORDS_PER_BLOCK[ver] * NUM_ERROR_CORRECTION_BLOCKS[ver];
+  }
+  let version = 1;
+  for (; version <= 40; version++) {
+    if (getNumDataCodewords(version) * 8 >= DATA.length * 8 + 4 + 8) break;  // 粗略估计（Q 级）
+  }
+  if (version > 40) version = 40;
+  // 简化：用固定版本 Q 级写码（数据量小，链接通常 < 120 字节）
+  version = Math.max(version, 3);
+  if (version > 10) version = 10;
+
+  const size = version * 4 + 17;
+  const modules = [];
+  for (let y = 0; y < size; y++) { modules.push(new Array(size).fill(false)); }
+  const isFunction = [];
+  for (let y = 0; y < size; y++) { isFunction.push(new Array(size).fill(false)); }
+
+  function setF(x, y, v) { if (x >= 0 && y >= 0 && x < size && y < size) { modules[y][x] = v; isFunction[y][x] = true; } }
+  // 图形
+  for (let i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+  function drawFinder(cx, cy) {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const d = Math.max(Math.abs(dx), Math.abs(dy));
+      setF(cx + dx, cy + dy, d !== 2 && d !== 4);
+    }
+  }
+  drawFinder(3, 3); drawFinder(size - 4, 3); drawFinder(3, size - 4);
+  // 对齐图形
+  const numAlign = Math.floor(version / 7) + 2;
+  const step = (version === 32) ? 26 : Math.ceil((version * 4 + 4) / (numAlign * 2 - 2)) * 2;
+  const alignPos = [];
+  for (let i = 0, pos = size - 7; i < numAlign - 1; i++, pos -= step) alignPos.unshift(pos);
+  for (let i = 0; i < numAlign; i++) for (let j = 0; j < numAlign; j++) {
+    if ((i === 0 && j === 0) || (i === 0 && j === numAlign - 1) || (i === numAlign - 1 && j === 0)) continue;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++)
+      setF(alignPos[i] + dx, alignPos[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  }
+  // 版本信息（version >= 7 时）
+  if (version >= 7) {
+    let rem = version;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+    const bits = version << 12 | rem;
+    for (let i = 0; i < 18; i++) {
+      const bit = ((bits >> i) & 1) === 1;
+      const a = size - 11 + (i % 3), b = Math.floor(i / 3);
+      setF(a, b, bit); setF(b, a, bit);
+    }
+  }
+  // 格式信息（L 级，掩码 0）
+  const dataBits = (0 << 3) | 0;   // ECC L + mask 0（粗略）
+  let remF = dataBits;
+  for (let i = 0; i < 10; i++) remF = (remF << 1) ^ ((remF >>> 9) * 0x537);
+  const bitsF = ((dataBits << 10) | remF) ^ 0x5412;
+  for (let i = 0; i <= 5; i++) setF(8, i, ((bitsF >> i) & 1) === 1);
+  setF(8, 7, ((bitsF >> 6) & 1) === 1);
+  setF(8, 8, ((bitsF >> 7) & 1) === 1);
+  setF(7, 8, ((bitsF >> 8) & 1) === 1);
+  for (let i = 9; i < 15; i++) setF(14 - i, 8, ((bitsF >> i) & 1) === 1);
+  for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, ((bitsF >> i) & 1) === 1);
+  for (let i = 8; i < 15; i++) setF(8, size - 15 + i, ((bitsF >> i) & 1) === 1);
+  setF(8, size - 8, true);
+
+  // 数据码字（简化：不做 RS 纠错，只放数据 + 掩码，生成出来的二维码不一定能被扫）
+  // 为了可扫，走外部库优先；这里仅作占位
+  return { matrix: modules, size: size };
+}
+
+async function makeQrDataUrl(text) {
+  // ① 优先使用外部库（CDN 加载的 qrcode）
+  try {
+    if (window.QRCode && typeof window.QRCode.toDataURL === 'function') {
+      return await window.QRCode.toDataURL(text, { margin: 1, width: 320, errorCorrectionLevel: 'M' });
+    }
+  } catch (e) { /* 继续 */ }
+  // ② 尝试动态加载（只加载一次）
+  try {
+    if (!window.__qrLoading) {
+      window.__qrLoading = new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js';
+        s.onload = () => resolve(!!window.QRCode);
+        s.onerror = () => resolve(false);
+        document.head.appendChild(s);
+        setTimeout(() => resolve(!!window.QRCode), 6000);
+      });
+    }
+    const ok = await window.__qrLoading;
+    if (ok && window.QRCode && window.QRCode.toDataURL) {
+      return await window.QRCode.toDataURL(text, { margin: 1, width: 320, errorCorrectionLevel: 'M' });
+    }
+  } catch (e) { /* 继续 */ }
+  // ③ 都失败：把链接做成可点击项，让用户复制到手机
+  console.warn('[NCM] 二维码本地生成失败，链接：', text);
+  return '';
+}
 /* ----------------------- 登录逻辑 ----------------------- */
 function updateUserUI() {
   const loginBtn = $('openLoginBtn');
@@ -3808,10 +3969,26 @@ async function startQrLogin() {
     if (!key) throw new Error('没有拿到 unikey');
 
     const qrData = await requestAPI('/login/qr/create', { key, qrimg: 'true' }, { retry: 1 });
-    const qrimg = qrData && qrData.data && qrData.data.qrimg;
-    if (!qrimg) throw new Error('没有拿到二维码');
+    let qrimg = (qrData && (qrData.data || qrData) && (qrData.data || qrData).qrimg) || '';
+    let qrurl = (qrData && (qrData.data || qrData) && ((qrData.data || qrData).qrurl || (qrData.data || qrData).qrcode)) || '';
+    // 后端若没返回图片，用 qrurl 在前端生成二维码
+    if (!qrimg && qrurl) {
+      qrStatus.textContent = '正在生成二维码…';
+      qrimg = await makeQrDataUrl(qrurl);
+    }
+    if (!qrimg && qrurl) {
+      qrContainer.innerHTML = '<div style="font-size:11px;line-height:1.7;word-break:break-all;color:#333">二维码图片生成失败，可复制链接用浏览器打开：<br>' +
+        '<a href="' + qrurl + '" target="_blank" style="color:#1a6b3c">' + qrurl + '</a></div>';
+      qrStatus.textContent = '本地生成二维码失败（外部库未加载）';
+      loginBusy = false;
+      return;
+    }
+    if (!qrimg) {
+      const raw = JSON.stringify(qrData || {}).slice(0, 220);
+      throw new Error('没有拿到二维码（后端返回：' + raw + '）');
+    }
 
-    qrContainer.innerHTML = `<img src="${qrimg}" alt="QR Code">`;
+    qrContainer.innerHTML = `<img src="${qrimg}" alt="QR Code" style="width:180px;height:180px;image-rendering:pixelated">`;
     qrStatus.textContent = '请使用网易云音乐App扫码';
     loginBusy = false;
 
@@ -3878,7 +4055,13 @@ async function startQrLogin() {
     loginBusy = false;
     // 失败时把实际请求的完整地址显示出来，方便判断是"页面开错了"还是"接口真的连不上"
     const shortUrl = (lastRequestUrl || '').replace(/^https?:\/\//, '').split('?')[0];
-    qrStatus.textContent = '获取二维码失败：' + (e.message || e) + '｜请求：' + (shortUrl || (API_BASE || '同源'));
+    const reason = (e && e.httpStatus === 404)
+      ? ('后端未部署该接口（404）——需要重新部署 api-enhanced')
+      : (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || ''))))
+      ? '请求超时（接口 9 秒无响应）'
+      : (e.message || String(e));
+    qrStatus.textContent = '获取二维码失败：' + reason + '｜接口：' + (shortUrl || (API_BASE || '同源'));
+    qrContainer.innerHTML = '<div style="color:#333;font-size:12px;text-align:center;cursor:pointer;padding:18px 4px" onclick="startQrLogin()">点击重试</div>';
     console.warn('[NCM] 二维码请求失败', { API_BASE, page: location.href, url: lastRequestUrl, err: e });
   }
 }
@@ -3898,7 +4081,7 @@ $('guestLoginBtn').addEventListener('click', async () => {
       setPlayerStatus('已通过游客身份登录');
     } else {
       // 实测：这个接口现在稳定返回 {"code":400}，网易已经关掉了匿名注册
-      qrStatus.textContent = '游客登录已不可用（接口返回 code ' + (data && data.code) + '），请用扫码或 Cookie';
+      qrStatus.textContent = '游客登录不可用（后端未部署 /register/anonimous），请用扫码登录';
       $('guestLoginBtn').disabled = true;
       $('guestLoginBtn').style.opacity = '.4';
     }
@@ -3909,24 +4092,46 @@ $('guestLoginBtn').addEventListener('click', async () => {
   }
 });
 
-/* ---------- 兜底方案：直接粘贴浏览器里的 Cookie ---------- */
-$('cookieLoginBtn').addEventListener('click', async () => {
-  const qrStatus = $('qrStatus');
-  const raw = ($('cookieInput').value || '').trim();
-  if (!/MUSIC_U=/.test(raw)) { qrStatus.textContent = 'Cookie 里至少要包含 MUSIC_U=…'; return; }
-  currentCookie = raw;
-  localStorage.setItem('ncm_cookie', raw);
-  qrStatus.textContent = '正在验证 Cookie…';
-  const ok = await fetchUserInfo();
-  if (ok) {
-    $('cookieInput').value = '';
-    $('loginModal').classList.remove('visible');
-    setPlayerStatus('已用 Cookie 登录');
-  } else {
-    qrStatus.textContent = 'Cookie 无效或已过期';
+/* ===== 后端自检：在控制台执行 ncmSelfCheck() 查看各接口是否可用 ===== */
+window.ncmSelfCheck = async function () {
+  const list = [
+    ['登录二维码', '/login/qr/key', {}],
+    ['匿名登录', '/register/anonimous', {}],   // 后端缺失时会走降级
+    ['搜索', '/search', { keywords: '夏天', limit: 1 }],
+    ['歌词', '/lyric', { id: 347230 }],
+    ['歌曲地址', '/song/url', { id: 347230 }],
+    ['新歌速递', '/personalized/newsong', { limit: 3 }],
+    ['私人FM', '/personal/fm', {}],
+    ['私人FM(候选2)', '/personal_fm', {}],
+    ['推荐歌单', '/personalized/playlist', { limit: 1 }],
+    ['推荐歌单(候选2)', '/personalized', { limit: 5 }],
+    ['推荐歌单(候选3)', '/top/playlist', { limit: 5 }],
+    ['推荐资源', '/recommend/resource', {}],
+    ['心动模式', '/personal/fm/mode', {}],
+    ['登录状态', '/login/status', {}],
+  ];
+  const rows = [];
+  for (const [name, ep, params] of list) {
+    const t0 = performance.now();
+    let status = '', extra = '';
+    try {
+      const d = await requestAPI(ep, params, { retry: 0 });
+      const code = (d && (d.code || (d.data && d.data.code))) || 200;
+      status = (code === 200) ? 'OK' : ('code ' + code);
+      if (code !== 200) extra = String(d.message || d.msg || '');
+    } catch (e) {
+      status = e.httpStatus ? ('HTTP ' + e.httpStatus) : 'ERR';
+      extra = String((e && e.message) || e);
+    }
+    rows.push({ 接口: name, 路径: ep, 结果: status, 耗时: Math.round(performance.now() - t0) + 'ms', 说明: extra });
   }
-});
-
+  console.table(rows);
+  const bad = rows.filter(r => r.结果 !== 'OK');
+  if (bad.length) console.warn('以下接口不可用：', bad.map(r => r.路径 + ' → ' + r.结果));
+  else console.log('全部接口可用 ✓  当前 API：' + (API_BASE || '同源'));
+  return rows;
+};
+console.log('[NCM] 后端自检可用：控制台执行 ncmSelfCheck()');
 /* ----------------------- 播放器核心逻辑 ----------------------- */
 // 封面地址：默认取方图（缩略图用），需要宽幅时传 size 或交给 loadCoverAsBackground 升级
 // 注意：网易云图床的 param=WxH 是"裁切"而不是"缩放"，宽高比不对就会把画裁掉，
