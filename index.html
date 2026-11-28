@@ -2013,7 +2013,7 @@
 <script>
 "use strict";
 window.__BUILD = 'QR-v3-20261129';
-console.log('[BUILD]', window.__BUILD);
+if (/[?&]debug=1/.test(location.search)) console.log('[BUILD]', window.__BUILD);
 
 const SMALL_REL = 0.35;
 const QUAD_SCALE = 1.2;
@@ -4090,7 +4090,7 @@ async function startQrLogin() {
     imgEl.style.cssText = 'width:160px;height:160px;display:block;margin:0 auto;image-rendering:pixelated';
     qrContainer.innerHTML = '';
     qrContainer.appendChild(imgEl);
-    console.log('[QR] 3/3 已插入 img，子节点数 =', qrContainer.childNodes.length);
+    if (window.__QR_DEBUG) console.log('[QR] 3/3 已插入 img，子节点数 =', qrContainer.childNodes.length);
     clearTimeout(qrWatchdog);
     qrStatus.textContent = '请使用网易云音乐App扫码';
     loginBusy = false;
@@ -5400,7 +5400,7 @@ function syncViewSeg() {
   if (!big) { bvState.homeLoaded2 = false; }   // 下次打开重新获取首页数据
   if (!big && typeof bvHideSettings === 'function') bvHideSettings();
   if (rb) rb.classList.toggle('visible', !big);   // 小视口删除后：不在大视口时入口常驻
-  if (big) bvInit();
+  if (big) { bvInit(); setTimeout(clampBigView, 80); setTimeout(clampBigView, 400); }
 }
 
 /* 大视口收起 / 展开（和小视口一样的隐藏行为） */
@@ -5415,6 +5415,7 @@ function bvRestore() {
   const bvEl = $('bigView'), rb = $('bvRestoreBtn');
   if (bvEl) bvEl.classList.remove('minimized');
   if (rb) rb.classList.remove('visible');
+  setTimeout(clampBigView, 80);
 }
 
 function setViewMode(mode) {
@@ -6057,7 +6058,25 @@ function bvOnNav(kind) {
   else if (kind === 'created') bvLoadPlaylists('created');
 }
 
-function bvWire() {
+/* 大视口位置兜底：无论窗口/缩放如何，保证整块都在可视区内 */
+function clampBigView() {
+  const b = $('bigView');
+  if (!b || !b.classList.contains('show')) return;
+  b.style.transform = 'translate(-50%,-50%)';
+  const r = b.getBoundingClientRect();
+  const pad = 8;
+  let dx = 0, dy = 0;
+  if (r.top < pad) dy += pad - r.top;
+  if (r.bottom > window.innerHeight - pad) dy -= r.bottom - (window.innerHeight - pad);
+  if (r.left < pad) dx += pad - r.left;
+  if (r.right > window.innerWidth - pad) dx -= r.right - (window.innerWidth - pad);
+  if (dx || dy) {
+    b.style.transform = 'translate(calc(-50% + ' + dx.toFixed(0) + 'px), calc(-50% + ' + dy.toFixed(0) + 'px))';
+  }
+}
+window.addEventListener('resize', function () { setTimeout(clampBigView, 60); });
+window.addEventListener('orientationchange', function () { setTimeout(clampBigView, 120); });
+setTimeout(clampBigView, 300);function bvWire() {
   const root = $('bigView');
   if (!root) return;
 
