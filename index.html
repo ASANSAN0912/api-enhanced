@@ -778,7 +778,8 @@
     filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
   #discBtnTop:hover{color:#fff;transform:translateX(-50%) translateY(2px)}
   #discBtnTop:active{transform:translateX(-50%) translateY(3px) scale(.93)}
-  body.disc-mode #discBtnTop{display:none!important}
+  /* 大视口打开时隐藏顶部的 3D 选歌箭头（避免叠在大视口上方） */
+  body.big-view #discBtnTop{ opacity:0 !important; pointer-events:none !important; }  body.disc-mode #discBtnTop{display:none!important}
   body.disc-mode{background:#fff}
   body.disc-mode #c,
   body.disc-mode #ui,
