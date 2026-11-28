@@ -3976,12 +3976,21 @@ function showRiskBox(text) {
   if (qc) qc.innerHTML = '<div style="color:#333;font-size:12px;text-align:center;">暂停扫码</div>';
 }
 
-$('openLoginBtn').addEventListener('click', () => {
-  $('loginModal').classList.add('visible');
+/* 打开登录弹窗并开始二维码流程（同时用直接绑定 + 全局委托，双重保证点击生效） */
+function openLoginModal() {
+  const modal = $('loginModal');
+  if (!modal) return;
+  modal.classList.add('visible');
   if (currentCookie && currentUser) { $('qrStatus').textContent = '当前已登录：' + currentUser.nickname; return; }
   if (riskLockedUntil() > Date.now()) { $('qrStatus').textContent = '风控冷却中'; showRiskBox(''); return; }
   startQrLogin();
-});
+}
+$('openLoginBtn').addEventListener('click', openLoginModal);
+// 兜底：无论按钮如何被遮挡/重绑，点到它都能打开
+document.addEventListener('click', function (e) {
+  const t = e.target;
+  if (t && t.closest && t.closest('#openLoginBtn')) openLoginModal();
+}, true);
 
 $('closeLoginBtn').addEventListener('click', () => {
   $('loginModal').classList.remove('visible');
