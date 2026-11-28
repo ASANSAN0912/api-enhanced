@@ -3989,13 +3989,20 @@ async function startQrLogin() {
     if (!key) throw new Error('没有拿到 unikey');
 
     qrStatus.textContent = '正在获取二维码…（2/3 图片）';
-    const qrData = await requestAPI('/login/qr/create', { key, qrimg: 'true' }, { retry: 1 });
-    let qrimg = (qrData && (qrData.data || qrData) && (qrData.data || qrData).qrimg) || '';
-    let qrurl = (qrData && (qrData.data || qrData) && ((qrData.data || qrData).qrurl || (qrData.data || qrData).qrcode)) || '';
-    // 后端若没返回图片，用 qrurl 在前端生成二维码
-    if (!qrimg && qrurl) {
-      qrStatus.textContent = '正在生成二维码…';
-      qrimg = await makeQrDataUrl(qrurl);
+    // 优先本地生成：网易扫码登录的二维码内容就是 https://music.163.com/login?codekey=<key>
+    // 这样即使后端 /login/qr/create 挂起/缺失也能出图
+    let qrimg = '';
+    let qrurl = 'https://music.163.com/login?codekey=' + encodeURIComponent(key);
+    qrimg = await makeQrDataUrl(qrurl);
+    // 本地生成失败时，再尝试后端 create 接口
+    if (!qrimg) {
+      const qrData = await requestAPI('/login/qr/create', { key, qrimg: 'true' }, { retry: 0 }).catch(() => null);
+      qrimg = (qrData && (qrData.data || qrData) && (qrData.data || qrData).qrimg) || '';
+      qrurl = (qrData && (qrData.data || qrData) && ((qrData.data || qrData).qrurl || (qrData.data || qrData).qrcode)) || qrurl;
+      if (!qrimg && qrurl) {
+        qrStatus.textContent = '正在生成二维码…';
+        qrimg = await makeQrDataUrl(qrurl);
+      }
     }
     if (!qrimg && qrurl) {
       qrContainer.innerHTML = '<div style="font-size:11px;line-height:1.7;word-break:break-all;color:#333">二维码图片生成失败，可复制链接用浏览器打开：<br>' +
@@ -4005,8 +4012,7 @@ async function startQrLogin() {
       return;
     }
     if (!qrimg) {
-      const raw = JSON.stringify(qrData || {}).slice(0, 220);
-      throw new Error('没有拿到二维码（后端返回：' + raw + '）');
+      throw new Error('没有拿到二维码（本地生成与后端均失败）');
     }
 
     qrContainer.innerHTML = `<img src="${qrimg}" alt="QR Code" style="width:180px;height:180px;image-rendering:pixelated">`;
@@ -4088,19 +4094,12 @@ async function startQrLogin() {
   }
 }
 
-/* 探测后端是否支持游客登录；不支持就把按钮藏起来，避免看到 404 红字 */
-async function probeGuestLogin() {
+/* 游客登录接口在本后端上不存在：直接隐藏按钮，不发探测请求（避免控制台 404 噪音） */
+function probeGuestLogin() {
   const btn = $('guestLoginBtn');
-  if (!btn || btn.dataset.probed === '1') return;
-  btn.dataset.probed = '1';
-  try {
-    const d = await requestAPI('/register/anonimous', {}, { retry: 0 });
-    const ok = !!(d && (d.code === 200 || (d.data && d.data.code === 200)));
-    if (!ok) { btn.style.display = 'none'; }
-  } catch (e) {
-    if (e && (e.httpStatus === 404)) btn.style.display = 'none';
-  }
-}$('guestLoginBtn').addEventListener('click', async () => {
+  if (btn) { btn.style.display = 'none'; }
+}
+$('guestLoginBtn').addEventListener('click', async () => {
   const qrStatus = $('qrStatus');
   qrStatus.textContent = '正在申请匿名 Cookie…';
   try {
