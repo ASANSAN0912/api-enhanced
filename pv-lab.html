@@ -210,7 +210,7 @@
 <div id="stage">
     <div id="bgLayer"></div>
     <div id="lyr"></div>
-    <div id="pvStage"><iframe id="pvFrame" title="JIZURA PV 预览" src="pv-live.html?embed=1&v=10"></iframe></div>
+    <div id="pvStage"><iframe id="pvFrame" title="JIZURA PV 预览" src="pv-live.html?embed=1&v=12"></iframe></div>
     <div id="meta">预设 <b id="mpreset">1</b> / <span id="mtotal">1</span> · 行 <b id="mline">1</b></div>
   </div>
 
@@ -2555,6 +2555,27 @@ function jzFrame(){ return jzEl('pvFrame'); }
 function jzPost(msg){ try { jzFrame().contentWindow.postMessage(msg, '*'); } catch(e) {} }
 
 /* ---- 面板构建 ---- */
+let JZ_STYLES_REMOTE = null;
+
+/* 用桥返回的风格清单重建下拉（自制风格会一起出现）；拿不到就用手写清单 */
+function jzBuildStyleSelect() {
+  const sel = jzEl('pvStyle');
+  if (!sel) return;
+  const cur = sel.value;
+  const list = (JZ_STYLES_REMOTE && JZ_STYLES_REMOTE.length)
+    ? JZ_STYLES_REMOTE
+    : JZ_STYLES.map(function (x) { return { key: x[0], name: x[1] }; });
+  // 恐怖/实验风格放到最后，避免日常随机误选
+  const HORROR = { hrRuin: 1, hrNightRec: 1, hrCurse: 1 };
+  const normal = list.filter(function (x) { return !HORROR[x.key]; });
+  const horror = list.filter(function (x) { return HORROR[x.key]; });
+  const opt = function (x) { return '<option value="' + x.key + '">' + (x.name || x.key) + '</option>'; };
+  sel.innerHTML = '<option value="">自动（按种子随机）</option>' +
+    normal.map(opt).join('') +
+    (horror.length ? '<optgroup label="恐怖 / 实验">' + horror.map(opt).join('') + '</optgroup>' : '');
+  if (cur) sel.value = cur;
+}
+
 function jzBuildPanel() {
   const sel = jzEl('pvStyle');
   if (!sel) return;
@@ -2618,6 +2639,7 @@ function jzBuildPanel() {
       JZ.ready = true;
       jzOut('渲染桥已就绪');
             jzPost({ type: 'pv-parts' });
+      jzPost({ type: 'pv-styles' });
       if (JZ.pending) { JZ.pending = false; jzApply(true); }
     }
     else if (d.type === 'pv-loaded') {
@@ -2627,7 +2649,10 @@ function jzBuildPanel() {
       jzPost({ type:'pv-resize', w: jzFrame().clientWidth, h: jzFrame().clientHeight });
       jzApplyPaused(0);
     } else if (d.type === 'pv-error') { jzOut('❌ ' + (d.where || '') + ' ' + (d.message || '')); }
-    else if (d.type === 'pv-parts') {
+    else if (d.type === 'pv-styles') {
+      JZ_STYLES_REMOTE = d.list || [];
+      jzBuildStyleSelect();
+    } else if (d.type === 'pv-parts') {
       JZ_PARTS.parts = d.parts; JZ_PARTS.enabled = d.enabled;
       jzBuildParts();
       jzEl('pvPartsGroups').querySelectorAll('[data-ct]').forEach(function (el) {

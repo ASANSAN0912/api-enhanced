@@ -3853,7 +3853,7 @@ function pvTuneBind() {
    预设（风格/种子）按歌曲自动生成并记住，所以同一首歌每次画面一致。
 */
 const PV_PAGE = 'pv-live.html';
-const PV_VER = '10';   // 渲染桥版本号：改了 pv-live.html 就 +1，避免 GitHub Pages 缓存旧文件
+const PV_VER = '12';   // 渲染桥版本号：改了 pv-live.html 就 +1，避免 GitHub Pages 缓存旧文件
 pvTuneLoad();
 let pvOn = PV_TUNE.on !== false && localStorage.getItem('ncm_pv_mode') !== '0';   // 默认开启
 let pvReady = false, pvFrameEl = null, pvSongId = null, pvRaf = 0, pvWaitTimer = 0;
@@ -3970,7 +3970,9 @@ const PV_STYLE_HUES = {
   noir: [30, 210], crimson: [345], caution: [50], magenta: [325], paper: [335, 25], hud: [190],
   mint: [160], specimen: [40], transit: [210], blueprint: [215], rouge: [350], mono: [0],
   sakura: [335], ocean: [200], sunset: [25], forest: [110], vapor: [280], newsprint: [40],
-  synth80: [310], kraft: [30], candy: [330], acid: [100], sumi: [15], gold: [45]
+  synth80: [310], kraft: [30], candy: [330], acid: [100], sumi: [15], gold: [45],
+  ink: [45], rain: [198], film: [33], neon: [330], mist: [213], cyber: [80],
+  clay: [17], glass: [201], cinnabar: [358], moon: [216], dusk: [24], voidMin: [0]
 };
 function pvRgb2hsl(r, g, b) {
   r /= 255; g /= 255; b /= 255;

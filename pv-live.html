@@ -57691,6 +57691,232 @@ J.randomOk = (project, g, k) => {
 };
 })();
 
+/* ==== 自制扩展风格包 ==== */
+/* JIZURA 扩展风格包（本播放器自制，MIT）
+   注册到 J.STYLES / J.STYLE_ORDER，随渲染桥一起打包。
+   命名与配色按中文歌词场景调整，和原版 24 套一起出现在实验室的风格下拉里。 */
+(function () {
+  'use strict';
+  if (!window.J || !J.STYLES) return;
+
+  /* 统一默认值，减少重复 */
+  var D = {
+    texture: { grain: 0.6, paper: 0, scan: 0 },
+    ghost: 0.7,
+    fonts: { display: ['gothic_black', 'mincho_black'], serif: ['mincho', 'mincho_light'], body: ['gothic_med'], mono: ['mono'] },
+    decor: { rings: 0.7, hud: 0.3, slash: 0.5 },
+    hud: false
+  };
+  function mk(o) {
+    return Object.assign({}, D, o, {
+      texture: Object.assign({}, D.texture, o.texture || {}),
+      fonts: Object.assign({}, D.fonts, o.fonts || {}),
+      decor: Object.assign({}, D.decor, o.decor || {})
+    });
+  }
+
+  var PACK = {
+    /* ---------------- 水墨 ---------------- */
+    ink: mk({
+      name: '水墨·灰白', desc: '宣纸底·墨色字·极简留白', moods: ['editorial', 'calm', 'emotional'],
+      schemes: [
+        { bg: '#F4F2ED', fg: '#1B1B1B', sub: '#5C5A55', accent: '#8A8578', accent2: '#2B2B2B', ink: '#1B1B1B', dim: '#E4E1D9', ghostA: '#9A9488', ghostB: '#3A3A3A', paper: true },
+        { bg: '#0E0E0E', fg: '#EFECE6', sub: '#A8A49C', accent: '#C8C2B4', accent2: '#6E6A62', ink: '#EFECE6', dim: '#1E1E1E', ghostA: '#B4AE9F', ghostB: '#5A5A5A' }
+      ],
+      fonts: { display: ['mincho_black', 'brush'], serif: ['mincho', 'mincho_light'], body: ['mincho'] },
+      texture: { grain: 0.5, paper: 0.9, scan: 0 },
+      ghost: 0.35, glow: 0.2,
+      bias: { layout: { center: 2, vcols: 1.8, quote: 1.6, justified: 1.4, huge: 1.2, stickerBomb: 0.1 },
+              enter: { trackIn: 1.6, blur: 1.3, outlineFill: 1.2, pop: 0.4 },
+              exit: { dissolve: 1.4, drift: 1.3, blurOutStagger: 1.2 } },
+      decor: { brushStroke: 1.4, seal: 1.2, watermarkKanji: 1.1, verticalStrip: 1, petals: 0.2, glitchRects: 0.05 }
+    }),
+
+    /* ---------------- 雨幕 ---------------- */
+    rain: mk({
+      name: '雨幕·冷蓝', desc: '深蓝雨夜·青白高光·细碎噪点', moods: ['calm', 'emotional', 'glitch'],
+      schemes: [
+        { bg: '#0B1220', fg: '#E6F0FF', sub: '#8FA6C4', accent: '#5EC8F2', accent2: '#A9C4E8', ink: '#E6F0FF', dim: '#16233A', ghostA: '#4FB6E8', ghostB: '#7A8CFF' },
+        { bg: '#101A2E', fg: '#DCEBFF', sub: '#7E93B2', accent: '#79D7FF', accent2: '#4A6CFF', ink: '#DCEBFF', dim: '#1A2740', ghostA: '#57C6F5', ghostB: '#5D6BFF' },
+        { bg: '#E8F1FB', fg: '#0F1A2B', sub: '#4A5C76', accent: '#2B7FD4', accent2: '#123B65', ink: '#0F1A2B', dim: '#D5E2F2', ghostA: '#7FB3E8', ghostB: '#2B4C7A' }
+      ],
+      texture: { grain: 1.0, paper: 0.1, scan: 0.15 },
+      ghost: 0.9, glow: 0.9,
+      bias: { layout: { center: 1.6, stack: 1.5, vcols: 1.4, marquee: 1.3, huge: 1.3 },
+              enter: { blur: 1.5, slice: 1.2, trackIn: 1.3 },
+              exit: { dissolve: 1.4, blur: 1.3 } },
+      decor: { rings: 0.9, dots: 1.2, waveform: 0.7, hud: 0.4 }
+    }),
+
+    /* ---------------- 胶片 ---------------- */
+    film: mk({
+      name: '胶片·暖褐', desc: '暖褐底·奶油字·颗粒与漏光', moods: ['emotional', 'calm', 'editorial'],
+      schemes: [
+        { bg: '#221A14', fg: '#F4E4CB', sub: '#BFA98D', accent: '#E2A45C', accent2: '#8C5A33', ink: '#F4E4CB', dim: '#2E241B', ghostA: '#E8B77C', ghostB: '#9A6A3E', paper: true },
+        { bg: '#E9DCC5', fg: '#2A2118', sub: '#6B5A45', accent: '#B5651D', accent2: '#403427', ink: '#2A2118', dim: '#DCCBB0', ghostA: '#C98550', ghostB: '#3A2F22', paper: true }
+      ],
+      fonts: { display: ['mincho_bold', 'shippori'], serif: ['mincho'], body: ['gothic_med'] },
+      texture: { grain: 0.82, paper: 0.5, scan: 0 },
+      ghost: 0.45, glow: 0.7,
+      bias: { layout: { center: 1.8, quote: 1.4, credits: 1.4, vcols: 1.2 },
+              enter: { blur: 1.4, trackIn: 1.3, riseMask: 1.2 },
+              exit: { dissolve: 1.4, drift: 1.2 } },
+      decor: { lightLeak: 1.2, bokeh: 0.9, cropMarks: 1, twinkle: 0.5 }
+    }),
+
+    /* ---------------- 霓虹 ---------------- */
+    neon: mk({
+      name: '霓虹·夜街', desc: '黑底霓虹·洋红青蓝·光晕', moods: ['glitch', 'pop', 'graphic'],
+      schemes: [
+        { bg: '#0A0710', fg: '#F2E9FF', sub: '#A98FD0', accent: '#FF3D9A', accent2: '#39F2E0', ink: '#F2E9FF', dim: '#191026', ghostA: '#FF4FA8', ghostB: '#3EF0DC' },
+        { bg: '#120A1E', fg: '#E9D9FF', sub: '#9A7FC4', accent: '#39F2E0', accent2: '#FF3D9A', ink: '#E9D9FF', dim: '#1E1230', ghostA: '#4FF3E3', ghostB: '#FF5CAE' }
+      ],
+      texture: { grain: 0.4, paper: 0, scan: 0.35 },
+      ghost: 1.0, glow: 1.8,
+      bias: { layout: { huge: 1.8, ring: 1.5, marquee: 1.4, type: 1.3, mixed: 1.2 },
+              enter: { pop: 1.5, spin: 1.3, glitchIn: 1.2, scramble: 1.2 },
+              exit: { glitch: 1.6, slice: 1.3 } },
+      decor: { hud: 1, rings: 1, glitchRects: 0.9, counter: 0.6 }, hud: true
+    }),
+
+    /* ---------------- 雾霾 ---------------- */
+    mist: mk({
+      name: '雾霾·柔灰', desc: '灰白雾面·低对比·极克制', moods: ['calm', 'editorial', 'emotional'],
+      schemes: [
+        { bg: '#E7E9EC', fg: '#2A3138', sub: '#6B7480', accent: '#7C8896', accent2: '#4A525C', ink: '#2A3138', dim: '#D8DBDF', ghostA: '#9AA4B0', ghostB: '#5A636E', paper: true },
+        { bg: '#33393F', fg: '#E6EAEF', sub: '#A6AFB9', accent: '#C3CCD6', accent2: '#8A939E', ink: '#E6EAEF', dim: '#3E454C', ghostA: '#B5BEC9', ghostB: '#7A838E' }
+      ],
+      fonts: { display: ['gothic_black', 'zenkaku'], serif: ['mincho'], body: ['gothic_med'] },
+      texture: { grain: 0.55, paper: 0.7, scan: 0 },
+      ghost: 0.3, glow: 0.3,
+      bias: { layout: { justified: 1.8, center: 1.5, credits: 1.3, vcols: 1.2 },
+              enter: { type: 1.4, riseMask: 1.3, blur: 1.1 },
+              exit: { dissolve: 1.3 } },
+      decor: { watermarkKanji: 1, lineGrid: 0.9, cropMarks: 0.8 }
+    }),
+
+    /* ---------------- 赛博 ---------------- */
+    cyber: mk({
+      name: '赛博·荧光绿', desc: '纯黑·酸性荧光·扫描与网格', moods: ['glitch', 'graphic'],
+      schemes: [
+        { bg: '#050705', fg: '#D9FFE0', sub: '#6FA57A', accent: '#B6FF3D', accent2: '#2BFFD0', ink: '#D9FFE0', dim: '#0E170F', ghostA: '#B6FF3D', ghostB: '#2BFFD0' },
+        { bg: '#0A0A0A', fg: '#8CFF6A', sub: '#4E8C42', accent: '#E9FF57', accent2: '#57FFD0', ink: '#8CFF6A', dim: '#141414', ghostA: '#8CFF6A', ghostB: '#57FFD0' }
+      ],
+      fonts: { display: ['mono', 'gothic_black'], serif: ['mono'], body: ['mono'], mono: ['mono'] },
+      texture: { grain: 0.5, paper: 0, scan: 0.6 },
+      ghost: 1.0, glow: 1.2,
+      bias: { layout: { vcols: 1.8, compact: 1.4, type: 1.4, marquee: 1.3 },
+              enter: { scramble: 1.6, slice: 1.4, glitchIn: 1.3 },
+              exit: { glitch: 1.7, slice: 1.4 } },
+      decor: { hud: 1.2, counter: 1, lineGrid: 1, qrBlock: 0.7 }, hud: true
+    }),
+
+    /* ---------------- 陶土 ---------------- */
+    clay: mk({
+      name: '陶土·赤褐', desc: '陶土底·奶白字·粗糙质感', moods: ['emotional', 'editorial', 'calm'],
+      schemes: [
+        { bg: '#B4522E', fg: '#FBEFE2', sub: '#F0C9AC', accent: '#2E1A12', accent2: '#F6D9BE', ink: '#2E1A12', dim: '#A04526', ghostA: '#F0B98F', ghostB: '#5C2A18', paper: true },
+        { bg: '#F3E1CE', fg: '#3A1F13', sub: '#7A4A31', accent: '#B4522E', accent2: '#5A2E1A', ink: '#3A1F13', dim: '#E7D1BA', ghostA: '#C2704A', ghostB: '#4A2415', paper: true }
+      ],
+      fonts: { display: ['mincho_black', 'shippori'], serif: ['mincho_bold'], body: ['gothic_bold'] },
+      texture: { grain: 0.75, paper: 0.85, scan: 0 },
+      ghost: 0.4, glow: 0.4,
+      bias: { layout: { stack: 1.6, mixed: 1.4, huge: 1.4, frameBox: 1.2 },
+              enter: { stretch: 1.4, wipe: 1.2, trackIn: 1.2 },
+              exit: { drift: 1.3, wipe: 1.2 } },
+      decor: { brushStroke: 1.2, blobs: 1, bars: 0.8, seal: 1 }
+    }),
+
+    /* ---------------- 玻璃 ---------------- */
+    glass: mk({
+      name: '玻璃·冰蓝', desc: '冰蓝通透·白字·光泽边缘', moods: ['pop', 'calm', 'graphic'],
+      schemes: [
+        { bg: '#CFE7F5', fg: '#0E2A3D', sub: '#3E6B85', accent: '#1D89C4', accent2: '#0B3D5C', ink: '#0E2A3D', dim: '#BBD8EA', ghostA: '#79BCE2', ghostB: '#0B3D5C' },
+        { bg: '#0C2233', fg: '#E4F6FF', sub: '#8FB6CE', accent: '#63D4FF', accent2: '#2A7FB0', ink: '#E4F6FF', dim: '#123247', ghostA: '#5FC8F5', ghostB: '#2F8FC4' }
+      ],
+      fonts: { display: ['round', 'zenkaku'], serif: ['mincho'], body: ['gothic_medium'] },
+      texture: { grain: 0.3, paper: 0, scan: 0.1 },
+      ghost: 0.5, glow: 1.1,
+      bias: { layout: { gloss: 1.8, pill: 1.4, wave: 1.3, ring: 1.2 },
+              enter: { pop: 1.4, blur: 1.2, drop: 1.2 },
+              exit: { shrink: 1.3, blur: 1.2 } },
+      decor: { shapes: 1, contours: 0.9, leaders: 0.8, sparkle: 0.7 }
+    }),
+
+    /* ---------------- 朱砂 ---------------- */
+    cinnabar: mk({
+      name: '朱砂·宣纸', desc: '宣纸底·墨字·朱红落款', moods: ['editorial', 'emotional'],
+      schemes: [
+        { bg: '#F5F0E6', fg: '#231F1A', sub: '#5C5245', accent: '#C1272D', accent2: '#1F1B17', ink: '#231F1A', dim: '#E6DFD1', ghostA: '#D45A4E', ghostB: '#2A241D', paper: true },
+        { bg: '#1A1614', fg: '#F0E7D8', sub: '#B7A994', accent: '#E0453E', accent2: '#8C7A63', ink: '#F0E7D8', dim: '#241F1B', ghostA: '#E8645C', ghostB: '#7A6A56', paper: true }
+      ],
+      fonts: { display: ['mincho_black', 'brush', 'tokumin'], serif: ['mincho', 'brush'], body: ['mincho'] },
+      texture: { grain: 0.6, paper: 0.95, scan: 0 },
+      ghost: 0.4, glow: 0.3,
+      bias: { layout: { verticalStrip: 1.6, kanjiFocus: 1.5, quote: 1.4, center: 1.3, frameBox: 1.2 },
+              enter: { type: 1.5, iris: 1.2, outlineFill: 1.2 },
+              exit: { dissolve: 1.3, undraw: 1.2 } },
+      decor: { brushStroke: 1.6, seal: 1.8, watermarkKanji: 1.2, lineGrid: 0.7, petals: 0.3 }
+    }),
+
+    /* ---------------- 月白 ---------------- */
+    moon: mk({
+      name: '月白·银灰', desc: '月白底·银灰字·安静通透', moods: ['calm', 'emotional'],
+      schemes: [
+        { bg: '#EEF2F7', fg: '#26303C', sub: '#66727F', accent: '#7E8FA6', accent2: '#3C4859', ink: '#26303C', dim: '#DDE5EF', ghostA: '#A9B8CA', ghostB: '#4C5A6B', paper: true },
+        { bg: '#1A2230', fg: '#EDF3FA', sub: '#9DAEC2', accent: '#B9CBE2', accent2: '#6C809A', ink: '#EDF3FA', dim: '#232D3D', ghostA: '#C6D6E8', ghostB: '#7C90A8' }
+      ],
+      fonts: { display: ['mincho_light', 'zenkaku'], serif: ['mincho_light', 'mincho'], body: ['gothic_light'] },
+      texture: { grain: 0.45, paper: 0.6, scan: 0 },
+      ghost: 0.35, glow: 0.8,
+      bias: { layout: { center: 1.7, quote: 1.4, vcols: 1.3, credits: 1.2 },
+              enter: { blur: 1.5, riseMask: 1.3, trackIn: 1.2 },
+              exit: { dissolve: 1.4, blur: 1.3 } },
+      decor: { twinkle: 1.1, constellation: 1, rings: 0.7, bokeh: 0.6 }
+    }),
+
+    /* ---------------- 暮色 ---------------- */
+    dusk: mk({
+      name: '暮色·紫橙', desc: '紫橙渐变·暖字·黄昏感', moods: ['emotional', 'pop', 'editorial'],
+      schemes: [
+        { bg: '#2A1546', fg: '#FFEBD8', sub: '#D2A8C8', accent: '#FF8A3D', accent2: '#B06DE0', ink: '#FFEBD8', dim: '#3A1E5E', ghostA: '#FF9A55', ghostB: '#A97BFF', grad: ['#FF9A55', '#5B2B85'] },
+        { bg: '#FFE7CF', fg: '#3A1240', sub: '#8A4A72', accent: '#C2418F', accent2: '#5B2B85', ink: '#3A1240', dim: '#FAD3B4', ghostA: '#D2689F', ghostB: '#7A44B0', grad: ['#FFB27A', '#8A55C0'] }
+      ],
+      texture: { grain: 0.55, paper: 0.25, scan: 0 },
+      ghost: 0.7, glow: 1.2,
+      bias: { layout: { wave: 1.6, mixed: 1.5, huge: 1.4, circle: 1.3 },
+              enter: { drop: 1.4, pop: 1.3, blur: 1.2 },
+              exit: { drift: 1.4, dissolve: 1.2 } },
+      decor: { shapes: 1, blobs: 1, bokeh: 0.9, petals: 0.5 }
+    }),
+
+    /* ---------------- 虚空 ---------------- */
+    voidMin: mk({
+      name: '虚空·极简', desc: '纯黑白·零装饰·只留字', moods: ['editorial', 'graphic'],
+      schemes: [
+        { bg: '#000000', fg: '#FFFFFF', sub: '#8A8A8A', accent: '#FFFFFF', accent2: '#6E6E6E', ink: '#FFFFFF', dim: '#141414', ghostA: '#9A9A9A', ghostB: '#4A4A4A' },
+        { bg: '#FFFFFF', fg: '#000000', sub: '#5A5A5A', accent: '#000000', accent2: '#8A8A8A', ink: '#000000', dim: '#EDEDED', ghostA: '#6E6E6E', ghostB: '#B4B4B4' }
+      ],
+      fonts: { display: ['gothic_black', 'dela'], serif: ['mincho_black'], body: ['gothic_bold'] },
+      texture: { grain: 0.2, paper: 0, scan: 0 },
+      ghost: 0, glow: 0.2,
+      bias: { layout: { center: 2, huge: 1.8, justified: 1.5, compact: 1.4, stickerBomb: 0.05, bubbles: 0.1 },
+              enter: { cut: 1.8, type: 1.4, zoom: 1.3, scramble: 0.4 },
+              exit: { cut: 1.6, dissolve: 1.1 } },
+      decor: { rings: 0.2, hud: 0.1, slash: 0.8, lineGrid: 0.4 }, hud: false
+    })
+  };
+
+  var added = [];
+  Object.keys(PACK).forEach(function (k) {
+    if (J.STYLES[k]) return;
+    J.STYLES[k] = PACK[k];
+    if (J.STYLE_ORDER && J.STYLE_ORDER.indexOf(k) < 0) J.STYLE_ORDER.push(k);
+    added.push(k);
+  });
+  if (added.length) console.log('[PV] 已加载扩展风格', added.length, '套:', added.join(', '));
+})();
+
 </script>
 <script>
 
@@ -57703,7 +57929,7 @@ J.randomOk = (project, g, k) => {
   var ctx = canvas.getContext('2d');
   var renderer = new J.Renderer();
   var state = { project: null, plan: null, ready: false };
-  var PV_BUILD = 'tune-11';   // 渲染桥版本（用于确认线上文件是否最新）
+  var PV_BUILD = 'styles-12';   // 渲染桥版本（用于确认线上文件是否最新）
   console.log('[PV] build', PV_BUILD, 'fit=' + (/[?&]fit=contain/.test(location.search) ? 'contain' : 'cover'));
 
   function post(msg) {
@@ -57829,7 +58055,8 @@ J.randomOk = (project, g, k) => {
     p.seed = opts.seed != null ? (opts.seed | 0) : 20260922;
     // 正式风格白名单（自动随机只在其中挑，恐怖/实验风格要显式指定才用）
     var SAFE_STYLES = ['noir','crimson','caution','magenta','paper','hud','mint','specimen','transit','blueprint','rouge','mono',
-                       'sakura','ocean','sunset','forest','vapor','newsprint','synth80','kraft','candy','acid','sumi','gold'];
+                       'sakura','ocean','sunset','forest','vapor','newsprint','synth80','kraft','candy','acid','sumi','gold',
+                       'ink','rain','film','neon','mist','cyber','clay','glass','cinnabar','moon','dusk','voidMin'];
     if (opts.style) p.style = opts.style;
     else {
       var pool = (J.STYLE_ORDER || []).filter(function (k) { return SAFE_STYLES.indexOf(k) >= 0; });
@@ -58005,7 +58232,12 @@ J.randomOk = (project, g, k) => {
         requestFrame(lastT || 0);
         post({ type: 'pv-tuned', duration: state.plan.duration, style: state.plan.styleKey });
       } catch (e) { logErr('tune', e); }
-    } else if (d.type === 'pv-parts') {
+    } else if (d.type === 'pv-styles') {
+      var slist = (J.STYLE_ORDER || []).map(function (k) {
+        var s = J.STYLES[k] || {};
+        return { key: k, name: s.name || k, desc: s.desc || '' };
+      });
+      post({ type: 'pv-styles', list: slist, count: slist.length });    } else if (d.type === 'pv-parts') {
       var PARTS = [
         ['layout', J.LAYOUTS], ['enter', J.ENTER], ['exit', J.EXIT], ['hold', J.HOLD],
         ['decor', J.DECOR], ['treat', J.TREAT], ['bg', J.BG], ['cam', J.CAMERA],
