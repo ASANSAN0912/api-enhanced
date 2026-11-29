@@ -1692,93 +1692,52 @@
     cursor:pointer;
   }
 
-  /* ==================== 歌词：填充过渡蒙版（柔边） ====================
-     当前句整行作为一块被"从左往右"揭开的蒙版：
-     已唱过的一段完全显示（含发光），未唱的部分保留 34% 透明度。
-     --fill  = 推进位置（0~100%）
-     --soft  = 柔边宽度（两侧各延伸多少）
-     蒙版用多段 alpha 过渡，边界不是硬切而是渐变；
-     再叠一条随边界移动的柔光带（#lyricFillGlow），像一束光扫过字面。 */
-  body.lyric-fill .lyric-line.active{
-    --fill: 0%;
-    --soft: 9%;
-    -webkit-mask-image: linear-gradient(90deg,
-      rgba(0,0,0,1) 0%,
-      rgba(0,0,0,1) calc(var(--fill) - var(--soft)),
-      rgba(0,0,0,.94) calc(var(--fill) - var(--soft) * .55),
-      rgba(0,0,0,.80) calc(var(--fill) - var(--soft) * .2),
-      rgba(0,0,0,.62) var(--fill),
-      rgba(0,0,0,.50) calc(var(--fill) + var(--soft) * .35),
-      rgba(0,0,0,.40) calc(var(--fill) + var(--soft) * .8),
-      rgba(0,0,0,.34) calc(var(--fill) + var(--soft) * 1.4),
-      rgba(0,0,0,.34) 100%);
-    mask-image: linear-gradient(90deg,
-      rgba(0,0,0,1) 0%,
-      rgba(0,0,0,1) calc(var(--fill) - var(--soft)),
-      rgba(0,0,0,.94) calc(var(--fill) - var(--soft) * .55),
-      rgba(0,0,0,.80) calc(var(--fill) - var(--soft) * .2),
-      rgba(0,0,0,.62) var(--fill),
-      rgba(0,0,0,.50) calc(var(--fill) + var(--soft) * .35),
-      rgba(0,0,0,.40) calc(var(--fill) + var(--soft) * .8),
-      rgba(0,0,0,.34) calc(var(--fill) + var(--soft) * 1.4),
-      rgba(0,0,0,.34) 100%);
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    transition: color var(--lyric-trans) ease, font-size var(--lyric-trans) ease,
-                opacity var(--lyric-trans) ease, filter var(--lyric-trans) ease,
-                transform .6s cubic-bezier(.22,1,.36,1) !important;
-  }
-  /* 蒙版模式下：字统一纯白，进度由蒙版表达；发光只给已填充区间 */
+  /* ==================== 歌词：逐字填充渐变 ====================
+     不做整行蒙版（那会在整行范围内拉出一条可见的渐变带），
+     只让"正在唱的那一个字"内部做渐变：字内左半已唱（纯白），
+     右半未唱（34% 透明度），渐变宽度 = 一个字，跟着歌词推进走。
+     .filling 由 JS 按音频时间逐帧加到边界字上。 */
   body.lyric-fill .lyric-line.active .lyric-char{
-    color: #ffffff !important;
-    text-shadow: none !important;
     transform: none !important;
   }
-  body.lyric-fill .lyric-line.active .lyric-char.sung,
-  body.lyric-fill .lyric-line.active .lyric-char.singing{
+  body.lyric-fill .lyric-line.active .lyric-char.filling{
+    background-image: linear-gradient(90deg,
+      #ffffff 0%,
+      #ffffff var(--cf, 0%),
+      rgba(255,255,255,.34) var(--cf, 0%),
+      rgba(255,255,255,.34) 100%);
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent !important;
     text-shadow: 0 0 10px rgba(140,190,255, calc(0.85 * var(--hl-a))),
-                 0 0 24px rgba(80,140,255, calc(0.45 * var(--hl-a))) !important;
+                 0 0 22px rgba(80,140,255, calc(0.40 * var(--hl-a))) !important;
   }
-  /* 推进边界的柔光带：一束横向渐变白光，跟着 --fill 移动 */
-  #lyricFillGlow{
-    position:absolute; left:0; top:0; width:var(--glow-w, 74px); height:0;
-    pointer-events:none; opacity:0;
-    background:linear-gradient(90deg,
-      rgba(255,255,255,0) 0%,
-      rgba(210,232,255,.10) 22%,
-      rgba(255,255,255,.34) 46%,
-      rgba(255,255,255,.62) 52%,
-      rgba(255,255,255,.30) 60%,
-      rgba(190,220,255,.08) 80%,
-      rgba(255,255,255,0) 100%);
-    filter:blur(6px);
-    mix-blend-mode:screen;
-    transition:opacity .25s ease;
-    z-index:3;
+  body.lyric-fill .lyric-line.active .lyric-char.done{
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    transform: none !important;
+    text-shadow: 0 0 10px rgba(140,190,255, calc(0.85 * var(--hl-a))),
+                 0 0 22px rgba(80,140,255, calc(0.45 * var(--hl-a))) !important;
   }
-  body.lyric-fill #lyricFillGlow.on{ opacity:calc(.9 * var(--hl-a, 1)); }
-  /* 设置面板预览：同样显示填充蒙版（停在 55%，边界柔光一致） */
-  #lyricPreview.fill-on .lp-line.lp-active{
-    --fill: 55%;
-    --soft: 9%;
-    -webkit-mask-image: linear-gradient(90deg,
-      rgba(0,0,0,1) 0%,
-      rgba(0,0,0,1) calc(var(--fill) - var(--soft)),
-      rgba(0,0,0,.80) calc(var(--fill) - var(--soft) * .2),
-      rgba(0,0,0,.62) var(--fill),
-      rgba(0,0,0,.50) calc(var(--fill) + var(--soft) * .35),
-      rgba(0,0,0,.34) calc(var(--fill) + var(--soft) * 1.4),
-      rgba(0,0,0,.34) 100%);
-    mask-image: linear-gradient(90deg,
-      rgba(0,0,0,1) 0%,
-      rgba(0,0,0,1) calc(var(--fill) - var(--soft)),
-      rgba(0,0,0,.80) calc(var(--fill) - var(--soft) * .2),
-      rgba(0,0,0,.62) var(--fill),
-      rgba(0,0,0,.50) calc(var(--fill) + var(--soft) * .35),
-      rgba(0,0,0,.34) calc(var(--fill) + var(--soft) * 1.4),
-      rgba(0,0,0,.34) 100%);
+  body.lyric-fill .lyric-line.active .lyric-char.pending{
+    color: rgba(255,255,255,.34) !important;
+    -webkit-text-fill-color: rgba(255,255,255,.34) !important;
+    transform: none !important;
+    text-shadow: none !important;
+  }
+  /* 设置面板预览：同样只让边界那个字做渐变 */
+  #lyricPreview .lp-ch.pf-done{ color:#fff !important; }
+  #lyricPreview .lp-ch.pf-pending{ color:rgba(255,255,255,.34) !important; }
+  #lyricPreview .lp-ch.pf-filling{
+    background-image: linear-gradient(90deg,
+      #ffffff 0%, #ffffff var(--cf, 50%),
+      rgba(255,255,255,.34) var(--cf, 50%), rgba(255,255,255,.34) 100%);
+    background-repeat:no-repeat; background-size:100% 100%;
+    -webkit-background-clip:text; background-clip:text;
+    -webkit-text-fill-color:transparent; color:transparent !important;
   }
 </style>
 
@@ -5960,57 +5919,66 @@ let lyricFill = false;
 function setLyricFill(on) {
   lyricFill = !!on;
   document.body.classList.toggle('lyric-fill', lyricFill);
-  const g = document.getElementById('lyricFillGlow');
-  if (!lyricFill && g) g.classList.remove('on');
-  if (lyricFill) updateFillProgress(true);
-}
-let __fillGlowEl = null;
-function ensureFillGlow() {
-  if (__fillGlowEl && __fillGlowEl.isConnected) return __fillGlowEl;
-  const layer = document.getElementById('lyricLayer');
-  if (!layer) return null;
-  __fillGlowEl = document.getElementById('lyricFillGlow');
-  if (!__fillGlowEl) {
-    __fillGlowEl = document.createElement('div');
-    __fillGlowEl.id = 'lyricFillGlow';
-    layer.appendChild(__fillGlowEl);
+  if (!lyricFill) {
+    // 关闭时把所有字符的渐变状态清掉，回到普通高亮
+    const all = lyricScroll.querySelectorAll('.lyric-char');
+    for (let i = 0; i < all.length; i++) {
+      all[i].classList.remove('filling', 'done', 'pending');
+      all[i].style.removeProperty('--cf');
+    }
+  } else {
+    updateFillProgress(true);
   }
-  return __fillGlowEl;
 }
+/* 逐字填充：把进度映射到字符，边界字内部做渐变 */
 function updateFillProgress(force) {
-  if (!lyricFill || !currentLyrics.length) return;
+  if (!lyricFill) return;
   const idx = currentLyricIndex;
   if (idx < 0 || idx >= lyricScroll.children.length) return;
   const lineEl = lyricScroll.children[idx];
   if (!lineEl || !lineEl.classList.contains('active')) return;
+  const spans = lineEl._chars;
+  if (!spans || !spans.length) return;
+
   const line = currentLyrics[idx] || {};
   const t0 = line.time || 0;
   const next = currentLyrics[idx + 1];
   const t1 = (next && next.time > t0) ? next.time : (t0 + (line.duration > 0 ? line.duration : 4));
   const t = audio.currentTime || 0;
   let p = (t1 > t0) ? (t - t0) / (t1 - t0) : 1;
-  p = Math.max(0, Math.min(1, p));
-  const pct = (p >= 0.995 ? 100 : p * 100);
-  const pctStr = pct.toFixed(2) + '%';
-  if (force || lineEl.__fillPct !== pctStr) {
-    lineEl.__fillPct = pctStr;
-    lineEl.style.setProperty('--fill', pctStr);
+  if (p < 0) p = 0; if (p > 1) p = 1;
+
+  // 逐字推进：front = 已唱到第几个字（小数表示字内进度）
+  const n = spans.length;
+  const front = p * n;
+  const fi = Math.floor(front);
+  const frac = front - fi;
+
+  for (let k = 0; k < n; k++) {
+    const sp = spans[k];
+    if (k < fi) {
+      if (!sp.classList.contains('done')) {
+        sp.classList.remove('filling', 'pending');
+        sp.classList.add('done');
+        sp.style.removeProperty('--cf');
+      }
+    } else if (k === fi && frac > 0.001 && fi < n) {
+      if (!sp.classList.contains('filling')) {
+        sp.classList.remove('done', 'pending');
+        sp.classList.add('filling');
+      }
+      if (force || sp.__cf !== frac) {
+        sp.__cf = frac;
+        sp.style.setProperty('--cf', (frac * 100).toFixed(1) + '%');
+      }
+    } else {
+      if (!sp.classList.contains('pending')) {
+        sp.classList.remove('done', 'filling');
+        sp.classList.add('pending');
+        sp.style.removeProperty('--cf');
+      }
+    }
   }
-  // 柔光带：贴在推进边界上（用行的实际矩形定位）
-  const glow = ensureFillGlow();
-  if (!glow) return;
-  try {
-    const layer = document.getElementById('lyricLayer');
-    const lr = layer.getBoundingClientRect();
-    const r = lineEl.getBoundingClientRect();
-    const gw = 74;
-    const x = r.left - lr.left + r.width * p - gw / 2;
-    glow.style.setProperty('--glow-w', gw + 'px');
-    glow.style.height = Math.round(r.height * 0.92) + 'px';
-    glow.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(r.top - lr.top + r.height * 0.04) + 'px,0)';
-    const on = p > 0.02 && p < 0.985;
-    glow.classList.toggle('on', on);
-  } catch (e) { /* 忽略 */ }
 }
 
 /* 歌词滚动 / 打字机 绑定 */
@@ -6392,20 +6360,27 @@ function renderLyricPreview() {
   // 预览里也体现「填充过渡蒙版」：用 --fill 停在 55% 看一眼效果
   const fillOn = !!($('lyricFill') && $('lyricFill').checked);
   const applyPreviewFill = () => {
-    box.querySelectorAll('.lp-line').forEach(el => {
-      el.style.maskImage = '';
-      el.style.webkitMaskImage = '';
-      el.style.removeProperty('--fill');
-    });
+    box.querySelectorAll('.lp-ch').forEach(el => el.classList.remove('pf-done', 'pf-filling', 'pf-pending'));
     if (!fillOn) return;
     const act = box.querySelector('.lp-line.lp-active');
     if (!act) return;
-    act.style.setProperty('--fill', '55%');
-    act.style.setProperty('--fill', '55%');
-    act.style.setProperty('--soft', '9%');
+    const chars = act.querySelectorAll('.lp-ch');
+    const n = chars.length;
+    if (!n) return;
+    const front = 0.55 * n;
+    const fi = Math.floor(front);
+    const frac = front - fi;
+    for (let k = 0; k < n; k++) {
+      const el = chars[k];
+      if (k < fi) el.classList.add('pf-done');
+      else if (k === fi && frac > 0.001) {
+        el.classList.add('pf-filling');
+        el.style.setProperty('--cf', (frac * 100).toFixed(0) + '%');
+      } else el.classList.add('pf-pending');
+    }
   };
+
   box.querySelectorAll('.lp-line').forEach(el => el.remove());
-  if (box) box.classList.toggle('fill-on', !!(($('lyricFill') || {}).checked));
   box.appendChild(makeLine('时光就这样慢慢老去', 'lp-past', fsPast, false));
   box.appendChild(makeLine('风吹过夏日的街道', 'lp-active', fsActive, true));
   box.appendChild(makeLine('我还在等你的消息', 'lp-future', fsFuture, false));
