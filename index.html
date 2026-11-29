@@ -1700,17 +1700,17 @@
      所有字共用同一张渐变图（background-size = 行宽，position 按字偏移），
      拼起来就是一条连续的、从纯白慢慢淡到 34% 透明度的填充带。
      未填充部分保留透明度 → 能看到背景/雨幕透过字。 */
-  body.lyric-fill .lyric-line.active{ --f: 0%; --w: 22%; }
+  body.lyric-fill .lyric-line.active{ --f: 0%; --w: var(--lyric-soft, 22%); --tail: var(--lyric-tail, .34); }
   body.lyric-fill .lyric-line.active .lyric-char{
     background-image: linear-gradient(90deg,
       rgba(255,255,255,1) 0%,
       rgba(255,255,255,1) calc(var(--f) - var(--w)),
-      rgba(255,255,255,.82) calc(var(--f) - var(--w) * .62),
-      rgba(255,255,255,.62) calc(var(--f) - var(--w) * .28),
-      rgba(255,255,255,.46) var(--f),
-      rgba(255,255,255,.37) calc(var(--f) + var(--w) * .45),
-      rgba(255,255,255,.34) calc(var(--f) + var(--w) * 1.1),
-      rgba(255,255,255,.34) 100%);
+      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .80)) calc(var(--f) - var(--w) * .62),
+      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .44)) calc(var(--f) - var(--w) * .28),
+      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .22)) var(--f),
+      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .08)) calc(var(--f) + var(--w) * .45),
+      rgba(255,255,255, var(--tail)) calc(var(--f) + var(--w) * 1.1),
+      rgba(255,255,255, var(--tail)) 100%);
     background-repeat: no-repeat;
     background-size: var(--lw, 100%) 100%;
     background-position: calc(-1 * var(--lx, 0px)) 0;
@@ -1731,15 +1731,15 @@
                  0 0 24px rgba(80,140,255, calc(0.30 * var(--hl-a))) !important;
   }
   /* 设置面板预览：静态停在 55% 看效果 */
-  #lyricPreview .lp-line.lp-active.pf{ --f: 55%; --w: 26%; }
+  #lyricPreview .lp-line.lp-active.pf{ --f: 55%; --w: var(--lyric-soft, 22%); --tail: var(--lyric-tail, .34); }
   #lyricPreview .lp-line.lp-active.pf .lp-ch{
     background-image: linear-gradient(90deg,
       rgba(255,255,255,1) 0%,
       rgba(255,255,255,1) calc(var(--f) - var(--w)),
-      rgba(255,255,255,.62) calc(var(--f) - var(--w) * .28),
-      rgba(255,255,255,.44) var(--f),
-      rgba(255,255,255,.34) calc(var(--f) + var(--w) * 1.1),
-      rgba(255,255,255,.34) 100%);
+      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .44)) calc(var(--f) - var(--w) * .28),
+      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .22)) var(--f),
+      rgba(255,255,255, var(--tail)) calc(var(--f) + var(--w) * 1.1),
+      rgba(255,255,255, var(--tail)) 100%);
     background-repeat: no-repeat;
     background-size: var(--lw, 100%) 100%;
     background-position: calc(-1 * var(--lx, 0px)) 0;
@@ -1947,6 +1947,8 @@
             <span class="lbl">填充过渡蒙版</span>
             <input type="checkbox" id="lyricFill"><div class="switch"></div>
           </label>
+          <div class="range-row"><span>填充渐变范围</span><input type="range" id="lyricSoft" min="4" max="60" step="1" value="22"><span class="val" id="vLyricSoft">22%</span></div>
+          <div class="range-row"><span>未唱文字透明度</span><input type="range" id="lyricTail" min="0.10" max="0.60" step="0.01" value="0.34"><span class="val" id="vLyricTail">0.34</span></div>
           <label class="toggle-row">
             <span class="lbl">歌词律动</span>
             <input type="checkbox" id="lyricBeat"><div class="switch"></div>
@@ -5750,9 +5752,28 @@ function renderLyrics(lyrics) {
     frag.appendChild(div);
   }
   lyricScroll.appendChild(frag);
+  // 首帧先按实测行高对一次中心位，避免用旧假设导致当前句贴到遮罩边缘
+  if (!lyricStatic && !lyricRing) {
+    const prevT = lyricScroll.style.transition;
+    lyricScroll.style.transition = 'none';
+    lyricScroll.style.transform = 'translateY(' + lyricMeasuredOffset(0) + 'px)';
+    void lyricScroll.offsetHeight;
+    lyricScroll.style.transition = prevT;
+  }
   updateLyric(true);
 
   recalculateLyricScales();
+}
+
+/* 当前句真实中心相对内容顶部的偏移（负值用于 translateY） */
+function lyricMeasuredOffset(idx) {
+  const children = lyricScroll.children;
+  if (!children.length) return 0;
+  const i = Math.max(0, Math.min(children.length - 1, idx));
+  const el = children[i];
+  const top = el.offsetTop || 0;
+  const h = el.offsetHeight || LYRIC_LINE_HEIGHT;
+  return -(top + h / 2);
 }
 
 function applyLyricIndex(idx) {
@@ -5765,8 +5786,9 @@ function applyLyricIndex(idx) {
   } else if (lyricStatic) {
     lyricScroll.style.transform = '';   // 静止模式由 CSS 居中，不再整块位移
   } else {
-    const offset = -(target * LYRIC_LINE_HEIGHT + LYRIC_LINE_HEIGHT / 2);
-    lyricScroll.style.transform = 'translateY(' + offset + 'px)';
+    // 按真实行高算偏移：行里有翻译 / 长句换行时高度 ≠ LYRIC_LINE_HEIGHT，
+    // 用固定 52px 累加会越滚越偏，当前句最后跑到上下遮罩区里被"裁掉"。
+    lyricScroll.style.transform = 'translateY(' + lyricMeasuredOffset(target) + 'px)';
   }
 
   const avail = lyricAvailWidth();
@@ -5864,7 +5886,10 @@ function recalculateLyricScales() {
 let resizeTimeout;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimeout);
-  resizeTimeout = setTimeout(recalculateLyricScales, 200);
+  resizeTimeout = setTimeout(function () {
+    recalculateLyricScales();
+    if (currentLyricIndex >= 0) applyLyricIndex(currentLyricIndex);   // 行高变了要重新贴中心，否则当前句被裁
+  }, 200);
 });
 
 /* ----- 事件绑定 ----- */
@@ -5997,6 +6022,15 @@ const lyricFillEl = $('lyricFill');
 if (lyricFillEl) {
   lyricFillEl.addEventListener('change', (e) => { setLyricFill(e.target.checked); savePresets(); });
 }
+/* 渐变范围 / 未唱透明度：两个滑杆直接写全局 CSS 变量 */
+bindRange('lyricSoft', 'vLyricSoft', function (v) {
+  rootStyle.setProperty('--lyric-soft', v.toFixed(0) + '%');
+  if (lyricFill) { updateFillProgress(true); renderLyricPreview(); }
+}, function (v) { return v.toFixed(0) + '%'; });
+bindRange('lyricTail', 'vLyricTail', function (v) {
+  rootStyle.setProperty('--lyric-tail', String(v));
+  renderLyricPreview();
+}, function (v) { return v.toFixed(2); });
 
 const typeSpeedEl = $('typeSpeed');
 typeSpeedEl.addEventListener('input', () => {
