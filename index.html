@@ -1692,61 +1692,20 @@
     cursor:pointer;
   }
 
-  /* ==================== 歌词：文字填充 / 过渡蒙版 ====================
-     整行文字当作一块"填充蒙版"：
-       --f = 填充推进位置（0~100%）
-       --w = 柔边宽度（默认 22% 行宽，做成很长的渐变过渡）
-     每个字在自己的字形上裁一块渐变（background-clip:text），
-     所有字共用同一张渐变图（background-size = 行宽，position 按字偏移），
-     拼起来就是一条连续的、从纯白慢慢淡到 34% 透明度的填充带。
-     未填充部分保留透明度 → 能看到背景/雨幕透过字。 */
-  body.lyric-fill .lyric-line.active{ --f: 0%; --w: var(--lyric-soft, 22%); --tail: var(--lyric-tail, .34); }
+  /* ==================== 歌词：填充过渡蒙版 ====================
+     实现：逐字透明度平滑插值。
+       已唱过的字 → 纯白（alpha 1）+ 发光
+       正在唱的字 → 按各自进度取 0.34 ~ 1 之间的 alpha
+       没唱到的字 → 0.34 透明度
+     相邻几个字的 alpha 连续变化，视觉上就是一条"填充渐变"跟着歌词走，
+     不依赖 background-clip / mask，滚动容器里也不会被裁。 */
   body.lyric-fill .lyric-line.active .lyric-char{
-    background-image: linear-gradient(90deg,
-      rgba(255,255,255,1) 0%,
-      rgba(255,255,255,1) calc(var(--f) - var(--w)),
-      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .80)) calc(var(--f) - var(--w) * .62),
-      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .44)) calc(var(--f) - var(--w) * .28),
-      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .22)) var(--f),
-      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .08)) calc(var(--f) + var(--w) * .45),
-      rgba(255,255,255, var(--tail)) calc(var(--f) + var(--w) * 1.1),
-      rgba(255,255,255, var(--tail)) 100%);
-    background-repeat: no-repeat;
-    background-size: var(--lw, 100%) 100%;
-    background-position: calc(-1 * var(--lx, 0px)) 0;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent !important;
-    text-shadow: none !important;
     transform: none !important;
+    text-shadow: none !important;
   }
-  /* 已经整句唱完：全部纯白，不再有透明尾巴 */
-  body.lyric-fill .lyric-line.active.fill-done .lyric-char{
-    background-image: linear-gradient(90deg, #fff 0%, #fff 100%);
-    -webkit-text-fill-color: transparent;
-  }
-  body.lyric-fill .lyric-line.active.fill-done .lyric-char{
-    text-shadow: 0 0 10px rgba(140,190,255, calc(0.60 * var(--hl-a))),
-                 0 0 24px rgba(80,140,255, calc(0.30 * var(--hl-a))) !important;
-  }
-  /* 设置面板预览：静态停在 55% 看效果 */
-  #lyricPreview .lp-line.lp-active.pf{ --f: 55%; --w: var(--lyric-soft, 22%); --tail: var(--lyric-tail, .34); }
-  #lyricPreview .lp-line.lp-active.pf .lp-ch{
-    background-image: linear-gradient(90deg,
-      rgba(255,255,255,1) 0%,
-      rgba(255,255,255,1) calc(var(--f) - var(--w)),
-      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .44)) calc(var(--f) - var(--w) * .28),
-      rgba(255,255,255, calc(var(--tail) + (1 - var(--tail)) * .22)) var(--f),
-      rgba(255,255,255, var(--tail)) calc(var(--f) + var(--w) * 1.1),
-      rgba(255,255,255, var(--tail)) 100%);
-    background-repeat: no-repeat;
-    background-size: var(--lw, 100%) 100%;
-    background-position: calc(-1 * var(--lx, 0px)) 0;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent !important;
+  body.lyric-fill .lyric-line.active .lyric-char.fill-glow{
+    text-shadow: 0 0 10px rgba(140,190,255, calc(0.55 * var(--hl-a))),
+                 0 0 22px rgba(80,140,255, calc(0.28 * var(--hl-a))) !important;
   }
 </style>
 
@@ -5797,8 +5756,8 @@ function applyLyricIndex(idx) {
     if (i === idx) {
       el.classList.add('active'); el.classList.remove('past');
       prepareLineReveal(el, i);   // 打字机：回到行头重新展开
-      if (lyricFill) { el.__measured = 0; measureFillLine(el, true); }
       fitLineEl(el, avail);
+
     } else {
       if (el._chars) for (let k = 0; k < el._chars.length; k++) el._chars[k].classList.remove('sung', 'singing', 'tw-hidden');
       if (i < idx) { el.classList.remove('active'); el.classList.add('past'); }
@@ -5954,64 +5913,87 @@ let lyricFill = false;
 function setLyricFill(on) {
   lyricFill = !!on;
   document.body.classList.toggle('lyric-fill', lyricFill);
-  if (!lyricFill) {
-    const lines = lyricScroll.querySelectorAll('.lyric-line');
-    for (let i = 0; i < lines.length; i++) {
-      lines[i].classList.remove('fill-done');
-      lines[i].style.removeProperty('--f');
-      const sp = lines[i]._chars || [];
-      for (let k = 0; k < sp.length; k++) {
-        sp[k].style.removeProperty('--lx');
-        sp[k].style.removeProperty('--lw');
-      }
-      lines[i].__measured = 0;
+  const lines = lyricScroll.querySelectorAll('.lyric-line');
+  for (let i = 0; i < lines.length; i++) {
+    lines[i].classList.remove('fill-done');
+    const sp = lines[i]._chars || [];
+    for (let k = 0; k < sp.length; k++) {
+      sp[k].style.removeProperty('color');
+      sp[k].style.removeProperty('-webkit-text-fill-color');
+      sp[k].classList.remove('fill-glow');
+      sp[k].__fa = '';
     }
-  } else {
-    updateFillProgress(true);
   }
+  if (lyricFill) updateFillProgress(true);
 }
-/* 填充蒙版：整行连续渐变，进度 --f 跟着音频推进 */
-function measureFillLine(lineEl, force) {
-  const spans = lineEl._chars;
-  if (!spans || !spans.length) return;
-  if (!force && lineEl.__measured) return;
-  const base = spans[0].offsetLeft;
-  let total = 0;
-  for (let i = 0; i < spans.length; i++) {
-    const sp = spans[i];
-    sp.style.setProperty('--lx', (sp.offsetLeft - base) + 'px');
-    total = Math.max(total, sp.offsetLeft - base + sp.offsetWidth);
-  }
-  lineEl.__measured = total;
-  for (let i = 0; i < spans.length; i++) spans[i].style.setProperty('--lw', total + 'px');
-}
+/* 填充蒙版：逐字 alpha 平滑插值（软窗口宽度由滑块控制） */
 function updateFillProgress(force) {
   if (!lyricFill) return;
   const idx = currentLyricIndex;
   if (idx < 0 || idx >= lyricScroll.children.length) return;
   const lineEl = lyricScroll.children[idx];
   if (!lineEl || !lineEl.classList.contains('active')) return;
-  if (!lineEl._chars || !lineEl._chars.length) return;
+  const spans = lineEl._chars;
+  if (!spans || !spans.length) return;
 
-  measureFillLine(lineEl, force);
-
-  const line = currentLyrics[idx] || {};
-  const t0 = line.time || 0;
-  const next = currentLyrics[idx + 1];
-  const t1 = (next && next.time > t0) ? next.time : (t0 + (line.duration > 0 ? line.duration : 4));
   const t = audio.currentTime || 0;
-  let p = (t1 > t0) ? (t - t0) / (t1 - t0) : 1;
-  if (p < 0) p = 0; if (p > 1) p = 1;
+  const n = spans.length;
 
-  const done = p >= 0.999;
-  if (done !== lineEl.classList.contains('fill-done')) {
-    lineEl.classList.toggle('fill-done', done);
+  // 每个字自己的进度：用 YRC / 合成出来的逐字时间，和逐字高亮完全一致
+  const p = new Array(n);
+  let anyTime = false;
+  for (let k = 0; k < n; k++) {
+    const sp = spans[k];
+    const st = (sp._time !== undefined) ? sp._time : null;
+    const en = (sp._end !== undefined) ? sp._end : null;
+    if (st === null || en === null || !(en > st)) { p[k] = null; continue; }
+    anyTime = true;
+    if (t >= en) p[k] = 1;
+    else if (t <= st) p[k] = 0;
+    else p[k] = (t - st) / (en - st);
   }
-  // --f 稍微超出 100% 一点，让末尾的柔边也走完
-  const f = (p * 122).toFixed(2) + '%';
-  if (force || lineEl.__f !== f) {
-    lineEl.__f = f;
-    lineEl.style.setProperty('--f', f);
+  // 没有逐字时间（极端情况）：退回整句线性
+  if (!anyTime) {
+    const line = currentLyrics[idx] || {};
+    const t0 = line.time || 0;
+    const next = currentLyrics[idx + 1];
+    const t1 = (next && next.time > t0) ? next.time : (t0 + (line.duration > 0 ? line.duration : 4));
+    const f = (t1 > t0) ? Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) : 1;
+    for (let k = 0; k < n; k++) p[k] = Math.max(0, Math.min(1, f * n - k));
+  }
+
+  const tail = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lyric-tail')) || 0.34;
+  const softPct = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lyric-soft')) || 22;
+  // 软窗口（字）：滑块 4~60% → 约 0.6~4.5 个字，只让边界附近几个字参与过渡
+  const softChars = Math.max(0.5, Math.min(6, (softPct / 100) * n * 2.2));
+  const half = softChars / 2;
+
+  const allDone = p.every(function (v) { return v >= 0.999; });
+  if (allDone !== lineEl.classList.contains('fill-done')) lineEl.classList.toggle('fill-done', allDone);
+
+  for (let k = 0; k < n; k++) {
+    // 三角权重平滑：当前字 + 左右各 half 个字范围内加权平均，
+    // 这样渐变宽度由滑块控制，但推进节奏仍跟随每个字的真实时间
+    let sum = 0, wsum = 0;
+    const lo = Math.max(0, Math.floor(k - half));
+    const hi = Math.min(n - 1, Math.ceil(k + half));
+    for (let j = lo; j <= hi; j++) {
+      const w = 1 - Math.abs(j - k) / (half + 0.0001);
+      if (w <= 0) continue;
+      const pj = (p[j] === null) ? 0 : p[j];
+      sum += pj * w; wsum += w;
+    }
+    let a = wsum > 0 ? sum / wsum : 0;
+    a = a * a * (3 - 2 * a);
+    const alpha = tail + (1 - tail) * a;
+    const sp = spans[k];
+    const aStr = alpha.toFixed(3);
+    if (force || sp.__fa !== aStr) {
+      sp.__fa = aStr;
+      sp.style.color = 'rgba(255,255,255,' + aStr + ')';
+      sp.style.webkitTextFillColor = 'rgba(255,255,255,' + aStr + ')';
+      sp.classList.toggle('fill-glow', alpha > 0.78);
+    }
   }
 }
 
@@ -6404,19 +6386,22 @@ function renderLyricPreview() {
   const fillOn = !!($('lyricFill') && $('lyricFill').checked);
   const applyPreviewFill = () => {
     const act = box.querySelector('.lp-line.lp-active');
-    if (act) act.classList.toggle('pf', fillOn);
-    if (!fillOn || !act) return;
+    if (!act) return;
     const chars = act.querySelectorAll('.lp-ch');
-    if (!chars.length) return;
-    const base = chars[0].offsetLeft;
-    let total = 0;
-    for (let k = 0; k < chars.length; k++) {
+    const n = chars.length;
+    if (!n) return;
+    const tail = 0.34, front = fillOn ? 0.55 * n : 0;
+    const soft = Math.max(0.5, (0.22 * n * 2.2));
+    for (let k = 0; k < n; k++) {
       const el = chars[k];
-      el.style.setProperty('--lx', (el.offsetLeft - base) + 'px');
-      total = Math.max(total, el.offsetLeft - base + el.offsetWidth);
+      let a = (front - k) / soft;
+      if (a < 0) a = 0; if (a > 1) a = 1;
+      a = a * a * (3 - 2 * a);
+      const alpha = tail + (1 - tail) * a;
+      el.style.color = 'rgba(255,255,255,' + alpha.toFixed(3) + ')';
     }
-    for (let k = 0; k < chars.length; k++) chars[k].style.setProperty('--lw', total + 'px');
   };
+
 
 
   box.querySelectorAll('.lp-line').forEach(el => el.remove());
