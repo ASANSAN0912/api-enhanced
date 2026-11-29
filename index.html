@@ -1963,6 +1963,23 @@
     </div>
   </details>
 
+  <details class="sec" id="deskSec" style="display:none">
+    <summary>桌面版（EXE）</summary>
+    <div class="sec-body">
+      <div class="range-row">
+        <span>关闭窗口时</span>
+        <select id="deskCloseMode">
+          <option value="quit">直接退出</option>
+          <option value="tray">后台播放（收进托盘）</option>
+        </select>
+      </div>
+      <div style="font-size:11px;color:#6b7487;line-height:1.7">
+        选择「后台播放」后，点窗口关闭按钮不会退出，音乐继续播放。<br>
+        呼出窗口：点任务栏右下角托盘图标（单击即可）<br>
+        彻底退出：托盘图标右键 → 彻底退出
+      </div>
+    </div>
+  </details>
   <!-- 视口放大状态（由播放器标题栏的放大按钮控制，随预设一起保存） -->
   <label class="toggle-row" style="display:none">
     <span class="lbl">放大窗口</span>
@@ -3769,6 +3786,22 @@ function hideLicense() {
   } catch (e) {}
 })();
 
+/* ==================== 桌面版（EXE）：后台播放 / 关闭行为 ==================== */
+(function wireDesktop() {
+  const desk = window.ncmDesktop;
+  const sec = $('deskSec');
+  const sel = $('deskCloseMode');
+  if (!desk || !sec) return;            // 网页版不显示这一区
+  sec.style.display = '';
+  const apply = (m) => { if (sel) sel.value = (m === 'tray') ? 'tray' : 'quit'; };
+  try { apply(desk.getCloseMode()); } catch (e) {}
+  if (sel) {
+    sel.addEventListener('change', function () {
+      try { apply(desk.setCloseMode(sel.value)); } catch (e) {}
+    });
+  }
+  if (typeof desk.onChangeCloseMode === 'function') desk.onChangeCloseMode(apply);
+})();
 /* ==================== PV 强度调节（播放器设置面板） ==================== */
 const PV_TUNE_KEY = 'ncm_pv_tune';
 const PV_TUNE_DEF = { on: true, motion: 0.7, glitch: 0.55, chroma: 0.7, decor: 0.5, density: 0.55, texture: 0.6, rand: 0.35, quality: 2 };
@@ -5218,6 +5251,7 @@ function smoothBgSwitch() {
 
 async function playSong(song) {
   currentSong = song; triedFallback = false;
+  ncmRecentPush({ id: song.id, name: song.name, artist: song.artist, cover: song.cover });
   fadeSwapText(nowName, song.name || '未知歌曲', nowArtist, song.artist || '未知歌手');
   setPlayerStatus('加载中…'); renderLyrics([]);
   updateLikeBtn();
@@ -6320,27 +6354,78 @@ async function bvLoadLiked() {
   }
 }
 
+
+/* ==================== 本地播放历史（后端 /user/record 不可用时的保底） ==================== */
+const RECENT_KEY = 'ncm_recent_v1';
+const RECENT_MAX = 120;
+function ncmRecentLoad() {
+  try {
+    const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(a) ? a : [];
+  } catch (e) { return []; }
+}
+function ncmRecentPush(song) {
+  if (!song || song.id == null) return;
+  try {
+    const list = ncmRecentLoad().filter(x => String(x.id) !== String(song.id));
+    list.unshift({
+      id: song.id,
+      name: song.name || '未知歌曲',
+      artist: song.artist || '未知歌手',
+      cover: song.cover || '',
+      at: Date.now()
+    });
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
+  } catch (e) { /* 忽略 */ }
+}
+/* 本地历史 → 与 bvRenderSongs 兼容的 song 结构 */
+function ncmRecentAsSongs() {
+  return ncmRecentLoad().map(x => ({
+    id: x.id, name: x.name, ar: [{ name: x.artist }], artists: [{ name: x.artist }],
+    al: {}, _cover: x.cover || '', _localRecent: 1
+  }));
+}
+
 async function bvLoadRecent() {
   bvSetMain('最近播放', '');
-  if (bvNeedLogin()) return;
   bvHint('加载中…');
-  try {
-    const d = await requestAPI('/user/record', { uid: currentUser.uid, type: 1 });
-    const arr = (d && (d.allData || (d.data && d.data.allData) || d.data || [])) || [];
-    const songs = [];
-    arr.forEach(it => {
-      const s = it.song || it.data || it;
-      if (s && s.id) {
-        songs.push(Object.assign({}, s, {
-          _cover: buildCoverUrl((s.al && s.al.picUrl) || (s.album && s.album.picUrl) || '')
-        }));
-      }
-    });
-    bvSetMain('最近播放', songs.length + ' 首');
-    bvRenderSongs(songs);
-  } catch (e) {
-    bvHint('加载失败：' + bvEsc(e.message || e));
+  const local = ncmRecentAsSongs();
+  let server = [];
+  let serverErr = '';
+  if (currentCookie && currentUser && currentUser.uid) {
+    try {
+      const d = await requestAPI('/user/record', { uid: currentUser.uid, type: 1 });
+      const arr = (d && (d.allData || (d.data && d.data.allData) || d.data || [])) || [];
+      arr.forEach(it => {
+        const sg = it.song || it.data || it;
+        if (sg && sg.id) {
+          server.push(Object.assign({}, sg, {
+            _cover: buildCoverUrl((sg.al && sg.al.picUrl) || (sg.album && sg.album.picUrl) || '')
+          }));
+        }
+      });
+    } catch (e) {
+      serverErr = String((e && e.message) || e);
+      console.warn('[最近播放] /user/record 不可用，使用本地记录', e);
+    }
   }
+  // 服务器在前，本地补足；按 id 去重
+  const seen = new Set();
+  const merged = [];
+  server.concat(local).forEach(x => {
+    const k = String(x.id);
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    merged.push(x);
+  });
+  if (!merged.length) {
+    bvSetMain('最近播放', '0 首');
+    bvHint('还没有播放记录<br><span style="font-size:11px;opacity:.8">播放任意歌曲后，这里会记录下来（保存在本机）</span>');
+    return;
+  }
+  bvSetMain('最近播放', merged.length + ' 首' + (server.length ? '' : '（本机记录）'));
+  bvRenderSongs(merged);
+  if (serverErr) console.warn('[最近播放] 说明：', serverErr);
 }
 
 function bvRenderPlaylistSide(arr) {
@@ -6385,6 +6470,7 @@ async function bvLoadPlaylists(only) {
 }
 
 async function bvLoadPlaylist(id, name) {
+  bvLeaveHome();                       // ← 首页点歌单卡片同样要先切视图
   bvState.playlistId = String(id);
   bvSetMain(name || '歌单', '');
   bvHint('加载中…');
@@ -6406,6 +6492,8 @@ async function bvLoadPlaylist(id, name) {
 async function bvSearch(kw) {
   kw = String(kw || '').trim();
   if (!kw) return;
+  bvLeaveHome();                       // ← 修复：先离开首页，否则结果被隐藏
+  document.querySelectorAll('.bv-nav[data-nav]').forEach(function (n) { n.classList.remove('on'); });
   bvSetMain('搜索：' + kw, '');
   bvHint('搜索中…');
   try {
@@ -6560,6 +6648,9 @@ async function bvFmPlay(mode, submode) {
     const n = arr[0];
     const ar = (n.ar || []).map(a => a.name).filter(Boolean).join(' / ') || '未知歌手';
     playSong({ id: n.id, name: n.name, artist: ar, cover: n._cover });
+    document.body.classList.remove('bv-home-on');
+    bvSetMain('私人 FM', arr.length + ' 首电台推荐');
+    bvRenderSongs(arr);
     const names = { DEFAULT: '默认', FAMILIAR: '熟悉', EXPLORE: '探索', SCENE_RCMD: '场景', PUZZLE_MODE_RCMD: '拼图' };
     setPlayerStatus('私人 FM · ' + (names[params.mode] || params.mode) + '模式');
   } catch (e) {
@@ -6567,8 +6658,15 @@ async function bvFmPlay(mode, submode) {
   }
 }
 /* ==================== 首页五个功能入口 ==================== */
-function bvShowList(title, songs, sub) {
+/* 从首页切到列表视图：必须移除 bv-home-on，否则 .bv-list 被 CSS 隐藏，
+   搜索结果/歌单只会渲染进隐藏容器（表现就是"点了搜索没反应"）。 */
+function bvLeaveHome() {
   document.body.classList.remove('bv-home-on');
+  if (typeof bvHideSettings === 'function') bvHideSettings();
+}
+
+function bvShowList(title, songs, sub) {
+  bvLeaveHome();
   bvSetMain(title, sub || ((songs || []).length + ' 首'));
   bvRenderSongs(songs || []);
 }
@@ -6617,9 +6715,11 @@ async function bvRunFunc(key, card) {
     if (key === 'daily') {
       if (!(currentCookie && currentUser && currentUser.uid)) { setTip('需要登录后才能获取每日推荐'); return; }
       setTip('正在获取今日推荐…');
-      const d = await requestAPI('/recommend/songs', {});
-      const arr = bvArr(d).map(bvNormSong);
-      if (!arr.length) { setTip('今日推荐为空'); return; }
+      let d = null;
+      try { d = await requestAPI('/recommend/songs', {}); }
+      catch (e1) { d = await requestAPI('/personalized/newsong', { limit: 20 }).catch(() => null); }
+      let arr = bvArr(d).map(bvNormSong);
+      if (!arr.length) { setTip('今日推荐为空（后端可能缺 /recommend/songs）'); return; }
       const first = arr[0];
       setTip('从「' + (first.name || '') + '」听起');
       bvShowList('每日推荐', arr);
@@ -6633,6 +6733,7 @@ async function bvRunFunc(key, card) {
       const n0 = arr[0];
       const ar0 = (n0.ar || []).map(a => a.name).filter(Boolean).join(' / ') || '未知歌手';
       playSong({ id: n0.id, name: n0.name, artist: ar0, cover: n0._cover });
+      bvShowList('私人 FM', arr, arr.length + ' 首电台推荐');
       setTip('私人 FM：' + arr.length + ' 首，从「' + n0.name + '」开始');
     } else if (key === 'heart') {
       if (!(currentCookie && currentUser && currentUser.uid)) { setTip('需要登录后才能使用心动模式'); return; }
@@ -6654,7 +6755,9 @@ async function bvRunFunc(key, card) {
         songId = pl.tracks && pl.tracks[0] && pl.tracks[0].id;
       }
       if (!songId) { setTip('先播放一首歌再用心动模式'); return; }
-      const d = await requestAPI('/playmode/intelligence/list', { id: songId, pid: pid });
+      let d = null;
+      try { d = await requestAPI('/playmode/intelligence/list', { id: songId, pid: pid }); }
+      catch (e1) { d = await requestAPI('/personalized/newsong', { limit: 20 }).catch(() => null); }
       const arr = bvArr(d).map(bvNormSong);
       if (!arr.length) {
         let raw = '';
@@ -6668,6 +6771,7 @@ async function bvRunFunc(key, card) {
       const n0 = arr[0];
       const ar0 = (n0.ar || []).map(a => a.name).filter(Boolean).join(' / ') || '未知歌手';
       playSong({ id: n0.id, name: n0.name, artist: ar0, cover: n0._cover });
+      bvShowList('心动模式', arr, arr.length + ' 首心动推荐');
       setTip('心动模式：' + arr.length + ' 首，从「' + n0.name + '」开始');
     } else if (key === 'roam') {
       setTip('正在接入私人 FM…');
@@ -6693,8 +6797,15 @@ async function bvRunFunc(key, card) {
     } else if (key === 'similar') {
       if (!currentSong) { setTip('先播放一首歌，再找相似'); return; }
       setTip('正在找与「' + currentSong.name + '」相似的歌…');
-      const d = await requestAPI('/simi/song', { id: currentSong.id });
-      const arr = ((d && (d.songs || d.data)) || []).map(bvNormSong);
+      let d = null;
+      try { d = await requestAPI('/simi/song', { id: currentSong.id }); }
+      catch (e1) {
+        // 后端没有相似接口时，用「歌名 + 歌手」搜索兜底
+        const kw = [currentSong.name, (currentSong.artist || '').split(' / ')[0]].filter(Boolean).join(' ');
+        const sd = await requestAPI('/search', { keywords: kw, limit: 20 }).catch(() => null);
+        d = sd && (sd.result || (sd.data && sd.data.result)) ? (sd.result || sd.data.result) : sd;
+      }
+      const arr = bvArr(d).map(bvNormSong).filter(x => x.id && String(x.id) !== String(currentSong.id));
       setTip(arr.length ? '从「' + currentSong.name + '」出发，' + arr.length + ' 首相似' : '没有找到相似歌曲');
       if (arr.length) bvShowList('相似歌曲', arr, '基于「' + currentSong.name + '」');
     }
