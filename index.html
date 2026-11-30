@@ -8582,7 +8582,7 @@ $('ui').addEventListener('change', () => {
     const term = opts && opts.term ? String(opts.term) : '';
     const id = opts && opts.id ? String(opts.id) : '';
     window.__appleDebug = window.__appleDebug || {};
-    window.__appleDebug.mode = 'requestAPI-first';
+    window.__appleDebug.mode = 'search-api-first';
     window.__appleDebug.results = window.__appleDebug.results || [];
 
     let upgradedStatic = false;
@@ -8618,7 +8618,7 @@ $('ui').addEventListener('change', () => {
     if (id) params.id = id;
     const viaApi = function (done) {
       if (typeof requestAPI !== 'function') return done(false);
-      requestAPI('/api', params, { retry: 0 }).then(function (d) {
+      requestAPI('/search', params, { retry: 0 }).then(function (d) {
         const ok = handleData(d);
         done(!!ok);
       }).catch(function (e) {
@@ -8629,6 +8629,9 @@ $('ui').addEventListener('change', () => {
 
     /* ② requestAPI 失败或没有视频时，用裸 fetch 直连（兼容自定义 appleapi 地址） */
     const fetchTries = [];
+    /* /search 是这台部署上确认可用的路由，排最前 */
+    if (term) fetchTries.push(base + '/search?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto');
+    if (id) fetchTries.push(base + '/search?apple_artwork=1&id=' + encodeURIComponent(id) + '&sf=auto');
     if (term) fetchTries.push(base + '/api?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto');
     if (term) fetchTries.push(base + '/apple_artwork?term=' + encodeURIComponent(term) + '&sf=auto');
     if (id) fetchTries.push(base + '/api?apple_artwork=1&id=' + encodeURIComponent(id) + '&sf=auto');
