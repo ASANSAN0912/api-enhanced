@@ -7681,6 +7681,7 @@ $('ui').addEventListener('change', () => {
   const V = { view: 'home', playlistId: '', playlistName: '', albumId: '', songs: [], album: null, homeSongs: [] };
 
   function show(el) {
+    if (el !== 'bvAlbum') teardownCoverVideo();   // 离开专辑页就释放动态封面
     ['bvHome', 'bvAlbum', 'bvList'].forEach(function (id) {
       const n = $(id);
       if (n) {
@@ -8457,7 +8458,6 @@ $('ui').addEventListener('change', () => {
     const urls = [
       'https://cdn.bootcdn.net/ajax/libs/hls.js/1.5.20/hls.min.js',
       'https://cdn.staticfile.org/hls.js/1.5.20/hls.min.js',
-      'https://lib.baomitu.com/hls.js/1.5.20/hls.min.js',
       'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js',
       'https://unpkg.com/hls.js@1.5.20/dist/hls.min.js',
       'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js'
@@ -8482,8 +8482,21 @@ $('ui').addEventListener('change', () => {
      - m3u8 优先用 hls.js（Chromium 的 native HLS 经常"声称支持但播不了"）
      - 只有 hls.js 不可用时才用 native（Safari）
      - 播放成功才隐藏静态封面；失败/超时则恢复封面，不留黑块 */
+  /* 释放上一个动态封面（销毁 hls 实例、清除 video 元素，避免内存与网络缓存累积） */
+  function teardownCoverVideo() {
+    try {
+      document.querySelectorAll('#bigView video.alb-video').forEach(function (v) {
+        try { if (v.__hls && v.__hls.destroy) v.__hls.destroy(); } catch (e) {}
+        try { v.pause(); } catch (e) {}
+        try { v.removeAttribute('src'); v.load(); } catch (e) {}
+        try { v.remove(); } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
   function mountVideo(wrap, coverEl, src) {
     if (!wrap || wrap.querySelector('video.alb-video')) return;
+    teardownCoverVideo();   // 换专辑/重进页面时先回收上一个
     const v = document.createElement('video');
     v.className = 'alb-video';
     v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
@@ -8535,6 +8548,7 @@ $('ui').addEventListener('change', () => {
           const hls = new Hls({ enableWorker: false, lowLatencyMode: false, maxBufferLength: 10 });
           hls.loadSource(src);
           hls.attachMedia(v);
+          v.__hls = hls;
           hls.on(Hls.Events.MANIFEST_PARSED, function () { v.play && v.play().catch(function () {}); });
           hls.on(Hls.Events.ERROR, function (_e, data) {
             if (data && data.fatal) {
@@ -8658,7 +8672,7 @@ $('ui').addEventListener('change', () => {
     else if (kind === 'settings') { if (typeof bvShowSettings === 'function') bvShowSettings(); }
   };
   bvRenderUser = renderUser;
-  bvUnlocked = true;
+  window.bvUnlocked = true;
 })();
 
 /* ==================== 3D 光盘选歌（独立白底页面） ==================== */
