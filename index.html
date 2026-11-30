@@ -1898,6 +1898,21 @@
   #bigView .bv-fmeta{ width:130px; }
 
   /* ==== apple artwork ==== */
+  /* 动态封面视频：不显示任何原生控件 / 画中画按钮 */
+  #bigView video.alb-video::-webkit-media-controls,
+  #bigView video.alb-video::-webkit-media-controls-enclosure,
+  #bigView video.alb-video::-webkit-media-controls-panel,
+  #bigView video.alb-video::-webkit-media-controls-start-playback-button,
+  #bigView video.alb-video::-webkit-media-controls-overlay-play-button,
+  #bigView video.alb-video::-webkit-media-controls-toggle-closed-captions-button {
+    display: none !important;
+    -webkit-appearance: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  #bigView video.alb-video{ pointer-events: none !important; }
   /* 专辑页封面右上角小角标 */
   #bigView .alb-cover-wrap{ position:relative; flex:0 0 auto; }
   #bigView .alb-cover{ display:block; cursor:zoom-in; }
@@ -8476,7 +8491,15 @@ $('ui').addEventListener('change', () => {
     v.setAttribute('muted', '');
     v.setAttribute('autoplay', '');
     v.setAttribute('loop', '');
-    v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;opacity:0;transition:opacity .35s;';
+    v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;opacity:0;transition:opacity .35s;pointer-events:none;';
+    /* 关闭原生控件、画中画、远程播放、右键菜单 */
+    v.controls = false;
+    v.disablePictureInPicture = true;
+    v.setAttribute('disablePictureInPicture', '');
+    v.setAttribute('disableRemotePlayback', '');
+    v.setAttribute('controls', '');
+    v.setAttribute('controlsList', 'nodownload nofullscreen noremoteplayback noplaybackrate');
+    v.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); return false; });
     wrap.appendChild(v);
 
     let started = false;
@@ -8488,7 +8511,7 @@ $('ui').addEventListener('change', () => {
       wrap.classList.add('video-live');
       if (coverEl) coverEl.style.opacity = '0';
       const b = wrap.querySelector('.alb-badge');
-      if (b) b.textContent = 'Apple 动态封面';
+      if (b) b.remove();          // 不要角标了
     };
     const fail = function () {
       if (started) return;
@@ -8570,12 +8593,7 @@ $('ui').addEventListener('change', () => {
             if (baseName(cur) !== baseName(data.static)) {
               coverEl.src = data.static;
               upgradedStatic = true;
-              if (!wrap.querySelector('.alb-badge')) {
-                const b = document.createElement('div');
-                b.className = 'alb-badge';
-                b.textContent = 'Apple 高清';
-                wrap.appendChild(b);
-              }
+              /* 角标已移除，不再创建 */
             }
           }
 
