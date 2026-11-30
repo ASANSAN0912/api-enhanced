@@ -8117,8 +8117,103 @@ $('ui').addEventListener('change', () => {
     }
   }
 
+  /* ---------- 2.7b 底部播放条：自行绘制 + 自行接线 ----------
+     bigViewV2 重建了 DOM，旧的 #bvMinBtn/.song-play-pause/.song-progress 监听器
+     随旧节点一起丢失，所以这里重新绑定并主动同步状态。 */
+  function bvPaintFooter() {
+    try {
+      const song = (typeof currentSong !== 'undefined') ? currentSong : null;
+      const au = (typeof audio !== 'undefined') ? audio : null;
+      const n = $('bvFName'), a = $('bvFArtist'), c = $('bvCover');
+      if (n) n.textContent = song ? (song.name || '—') : '未播放';
+      if (a) a.textContent = song ? (song.artist || '—') : '—';
+      if (c) {
+        const u = (song && song.cover) || '';
+        if (u && c.getAttribute('src') !== u) c.src = u;
+        if (!u) c.removeAttribute('src');
+      }
+      /* 播放/暂停图标 */
+      const pb = $('bvPlay');
+      if (pb) {
+        pb.disabled = !song;
+        const icon = au && !au.paused ? '&#10074;&#10074;' : '&#9654;';
+        if (pb.innerHTML !== icon) pb.innerHTML = icon;
+      }
+      /* 进度 + 时间 */
+      const dur = au && isFinite(au.duration) && au.duration > 0 ? au.duration : 0;
+      const cur = au && isFinite(au.currentTime) ? au.currentTime : 0;
+      const pct = dur ? Math.max(0, Math.min(1, cur / dur)) : 0;
+      const fill = document.querySelector('#bigView .bv-foot .song-progress-fill');
+      if (fill) fill.style.width = (pct * 100).toFixed(2) + '%';
+      const tm = document.querySelector('#bigView .bv-foot .song-time');
+      if (tm) {
+        const fmt = function (x) {
+          if (!isFinite(x) || x < 0) return '0:00';
+          return Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+        };
+        const txt = fmt(cur) + ' / ' + fmt(dur);
+        if (tm.textContent !== txt) tm.textContent = txt;
+      }
+      /* 喜欢状态 */
+      const lb = $('bvLike');
+      if (lb) {
+        const liked = !!(song && typeof likedIds !== 'undefined' && likedIds.has(String(song.id)));
+        lb.classList.toggle('liked', liked);
+        lb.disabled = !song;
+      }
+    } catch (e) { /* 忽略，绝不影响主流程 */ }
+  }
+
+  function bvBindFooter() {
+    const minBtn = $('bvMinBtn');
+    if (minBtn && !minBtn.dataset.bound) {
+      minBtn.dataset.bound = '1';
+      minBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (typeof bvMinimize === 'function') bvMinimize();
+      });
+    }
+    const pb = $('bvPlay');
+    if (pb && !pb.dataset.bound) {
+      pb.dataset.bound = '1';
+      pb.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (typeof currentSong === 'undefined' || !currentSong) return;
+        if (audio.paused) audio.play().catch(function () {}); else audio.pause();
+      });
+    }
+    const pv = $('bvPrev');
+    if (pv && !pv.dataset.bound) {
+      pv.dataset.bound = '1';
+      pv.addEventListener('click', function (e) { e.stopPropagation(); if (typeof playPrev === 'function') playPrev(); });
+    }
+    const nx = $('bvNext');
+    if (nx && !nx.dataset.bound) {
+      nx.dataset.bound = '1';
+      nx.addEventListener('click', function (e) { e.stopPropagation(); if (typeof playNext === 'function') playNext(false); });
+    }
+    const lb = $('bvLike');
+    if (lb && !lb.dataset.bound) {
+      lb.dataset.bound = '1';
+      lb.addEventListener('click', function (e) { e.stopPropagation(); if (typeof toggleLike === 'function') toggleLike(); });
+    }
+    const prog = document.querySelector('#bigView .bv-foot .song-progress');
+    if (prog && !prog.dataset.bound) {
+      prog.dataset.bound = '1';
+      prog.addEventListener('click', function (e) {
+        if (!audio.duration || !isFinite(audio.duration)) return;
+        const rect = prog.getBoundingClientRect();
+        audio.currentTime = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * audio.duration;
+        if (typeof updateLyric === 'function') updateLyric(true);
+        bvPaintFooter();
+      });
+    }
+    bvPaintFooter();
+  }
+
   /* ---------- 2.8 事件接线 ---------- */
   function wire() {
+    bvBindFooter();
     const backBtn = $('bvBackBtn');
     if (backBtn) backBtn.addEventListener('click', bvGoBack);
     const nav = $('bvNav');
@@ -8405,33 +8500,58 @@ $('ui').addEventListener('change', () => {
     }
   }
 
-  function tryAnimatedCover(collectionId, wrap, coverEl) {
-    if (!collectionId || !wrap) return;
+  function tryAnimatedCover(opts, wrap, coverEl) {
+    if (!wrap) return;
     const base = appleArtApiBase();
+    const term = opts && opts.term ? String(opts.term) : '';
+    const id = opts && opts.id ? String(opts.id) : '';
 
-    /* 依次尝试两种后端写法：
-       ① {base}/apple_artwork?id=...          （api-enhanced 模块方式）
-       ② {base}/api?apple_artwork=1&id=...     （挂到通用代理 /api 上）
-       哪个先返回可用的视频地址就用哪个。 */
-    const candidates = [
-      base + '/apple_artwork?id=' + encodeURIComponent(collectionId) + '&sf=auto',
-      base + '/api?apple_artwork=1&id=' + encodeURIComponent(collectionId) + '&sf=auto'
-    ];
+    /* 候选接口（按优先级）：
+       ① 服务端按名字搜索（term）→ 不依赖浏览器访问 itunes.apple.com，防拦截
+       ② 有 collectionId 时按 id 查 */
+    const candidates = [];
+    if (term) {
+      candidates.push(base + '/api?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto');
+      candidates.push(base + '/apple_artwork?term=' + encodeURIComponent(term) + '&sf=auto');
+    }
+    if (id) {
+      candidates.push(base + '/api?apple_artwork=1&id=' + encodeURIComponent(id) + '&sf=auto');
+      candidates.push(base + '/apple_artwork?id=' + encodeURIComponent(id) + '&sf=auto');
+    }
+    if (!candidates.length) return;
 
+    let upgradedStatic = false;
     const tryOne = function (idx) {
       if (idx >= candidates.length) return;
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 9000) : null;
-      const opts = ctrl ? { signal: ctrl.signal } : {};
-      fetch(candidates[idx] + '&timestamp=' + Date.now(), opts)
+      const optsFetch = ctrl ? { signal: ctrl.signal } : {};
+      fetch(candidates[idx] + '&timestamp=' + Date.now(), optsFetch)
         .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
         .catch(function () { return null; })
         .then(function (d) {
           if (timer) clearTimeout(timer);
           const data = (d && (d.data || d)) || {};
+
+          /* 静态高清封面（顺手升级） */
+          if (!upgradedStatic && data.static && coverEl) {
+            const cur = coverEl.getAttribute('src') || '';
+            const baseName = function (u) { return String(u || '').split('/').pop().split('?')[0]; };
+            if (baseName(cur) !== baseName(data.static)) {
+              coverEl.src = data.static;
+              upgradedStatic = true;
+              if (!wrap.querySelector('.alb-badge')) {
+                const b = document.createElement('div');
+                b.className = 'alb-badge';
+                b.textContent = 'Apple 高清';
+                wrap.appendChild(b);
+              }
+            }
+          }
+
           const media = data.animated || data.video || '';
           if (!media || !/\.(mp4|m3u8)(\?|$)/i.test(media)) {
-            tryOne(idx + 1);          // 这个后端没给视频，试下一个
+            tryOne(idx + 1);      // 这个接口没给视频，试下一个
             return;
           }
           mountVideo(wrap, coverEl, media);
@@ -8440,24 +8560,19 @@ $('ui').addEventListener('change', () => {
     tryOne(0);
   }
 
+  /* 专辑页挂载：优先用名字让服务端搜索（浏览器不再直连 iTunes），
+     必要时再用 iTunes 拿到的 collectionId 兜底。 */
   function wireAppleArt(albumName, artist, coverEl) {
     if (!coverEl) return;
     const wrap = coverEl.closest ? coverEl.closest('.alb-cover-wrap') : coverEl.parentNode;
+    const term = [albumName, (artist || '').split(' / ')[0]].filter(Boolean).join(' ').trim();
+    if (term) tryAnimatedCover({ term: term }, wrap, coverEl);
     appleArtworkLookup(albumName, artist).then(function (a) {
-      if (!a) return;                          // 没找到：保持默认
-      if (a.mid) coverEl.src = a.mid;          // 换成 1000x1000 高清
-      if (wrap) {
-        wrap.classList.add('anim');
-        tryAnimatedCover(a.collectionId, wrap, coverEl);   // 有后端代理则可升级成真动态封面            // 在封面框内做缓慢缩放 + 扫光
-        let b = wrap.querySelector('.alb-badge');
-        if (!b) {
-          b = document.createElement('div');
-          b.className = 'alb-badge';
-          b.textContent = 'Apple 高清';
-          wrap.appendChild(b);
-        }
+      if (!a || !a.collectionId) return;
+      if (!wrap.querySelector('video.alb-video')) {
+        tryAnimatedCover({ id: a.collectionId, term: term }, wrap, coverEl);
       }
-    }).catch(function () { /* 忽略，保持默认封面 */ });
+    }).catch(function () { /* 浏览器 iTunes 被拦截时忽略 */ });
   }
 
   /* ---------- 2.9 对外接口（覆盖旧实现） ---------- */
@@ -8476,6 +8591,14 @@ $('ui').addEventListener('change', () => {
     }
     setTimeout(positionBlurStrips, 60);
     if (!V.homeLoaded) loadHome();
+    /* 大视口每次打开都重新接线并同步播放条；后台定时同步，避免状态滞后 */
+    setTimeout(function () { try { bvBindFooter(); } catch (e) {} }, 0);
+    if (!window.__bvFooterTimer) {
+      window.__bvFooterTimer = setInterval(function () {
+        if (!document.body.classList.contains('big-view')) return;
+        try { bvBindFooter(); bvPaintFooter(); } catch (e) {}
+      }, 400);
+    }
     bvSyncNow();
   };
   bvOnNav = function (kind) {
