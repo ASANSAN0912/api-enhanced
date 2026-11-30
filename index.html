@@ -8530,7 +8530,10 @@ $('ui').addEventListener('change', () => {
       if (started) return;
       try { v.remove(); } catch (e) {}
     };
-    v.addEventListener('playing', ok);
+    v.addEventListener('playing', function () {
+      try { window.__appleDebug = window.__appleDebug || {}; window.__appleDebug.video = { src: src.slice(0, 60), hls: 'playing', err: null, playing: true }; } catch (e) {}
+      ok();
+    });
     v.addEventListener('canplay', function () { v.play && v.play().catch(function () {}); });
     setTimeout(fail, 15000);
 
@@ -8549,6 +8552,12 @@ $('ui').addEventListener('change', () => {
           hls.loadSource(src);
           hls.attachMedia(v);
           v.__hls = hls;
+          try { window.__appleDebug = window.__appleDebug || {}; window.__appleDebug.video = { src: src.slice(0, 60), hls: 'created', err: null, playing: false }; } catch (e) {}
+          hls.on(Hls.Events.ERROR, function (_ev, dd) {
+            try {
+              if (dd && dd.fatal) { window.__appleDebug = window.__appleDebug || {}; window.__appleDebug.video = { src: src.slice(0, 60), hls: 'fatal', err: String(dd.details || dd.type || ''), playing: false }; }
+            } catch (e) {}
+          });
           hls.on(Hls.Events.MANIFEST_PARSED, function () { v.play && v.play().catch(function () {}); });
           hls.on(Hls.Events.ERROR, function (_e, data) {
             if (data && data.fatal) {
@@ -8588,6 +8597,7 @@ $('ui').addEventListener('change', () => {
     if (!candidates.length) return;
 
     let upgradedStatic = false;
+    window.__appleDebug = { candidates: candidates.map(function (u) { return u.split('?')[0] + '?' + (u.split('?')[1] || '').slice(0, 40); }), results: [], video: null };
     const tryOne = function (idx) {
       if (idx >= candidates.length) return;
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -8599,6 +8609,15 @@ $('ui').addEventListener('change', () => {
         .then(function (d) {
           if (timer) clearTimeout(timer);
           const data = (d && (d.data || d)) || {};
+          try {
+            window.__appleDebug.results.push({
+              idx: idx,
+              httpOk: !!d,
+              animated: (data.animated || '') ? String(data.animated).slice(0, 60) : '',
+              static: data.static ? 'yes' : '',
+              hint: data.hint || ''
+            });
+          } catch (e) {}
 
           /* 静态高清封面（顺手升级） */
           if (!upgradedStatic && data.static && coverEl) {
