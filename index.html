@@ -8581,64 +8581,74 @@ $('ui').addEventListener('change', () => {
     const base = appleArtApiBase();
     const term = opts && opts.term ? String(opts.term) : '';
     const id = opts && opts.id ? String(opts.id) : '';
-
-    /* 候选接口（按优先级）：
-       ① 服务端按名字搜索（term）→ 不依赖浏览器访问 itunes.apple.com，防拦截
-       ② 有 collectionId 时按 id 查 */
-    const candidates = [];
-    if (term) {
-      candidates.push(base + '/api?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto');
-      candidates.push(base + '/apple_artwork?term=' + encodeURIComponent(term) + '&sf=auto');
-    }
-    if (id) {
-      candidates.push(base + '/api?apple_artwork=1&id=' + encodeURIComponent(id) + '&sf=auto');
-      candidates.push(base + '/apple_artwork?id=' + encodeURIComponent(id) + '&sf=auto');
-    }
-    if (!candidates.length) return;
+    window.__appleDebug = window.__appleDebug || {};
+    window.__appleDebug.mode = 'requestAPI-first';
+    window.__appleDebug.results = window.__appleDebug.results || [];
 
     let upgradedStatic = false;
-    window.__appleDebug = { candidates: candidates.map(function (u) { return u.split('?')[0] + '?' + (u.split('?')[1] || '').slice(0, 40); }), results: [], video: null };
-    const tryOne = function (idx) {
-      if (idx >= candidates.length) return;
+    /* 处理一次返回数据：升级静态高清图 + 尝试挂载视频 */
+    const handleData = function (d) {
+      const data = (d && (d.data || d)) || {};
+      const media = data.animated || data.video || '';
+      try {
+        window.__appleDebug.results.push({
+          animated: media ? String(media).slice(0, 60) : '',
+          static: data.static ? 'yes' : '',
+          hint: data.hint || ''
+        });
+      } catch (e) {}
+
+      if (!upgradedStatic && data.static && coverEl) {
+        const name = function (u) { return String(u || '').split('/').pop().split('?')[0]; };
+        if (name(coverEl.getAttribute('src')) !== name(data.static)) {
+          coverEl.src = data.static;
+          upgradedStatic = true;
+        }
+      }
+      if (media && /\.(mp4|m3u8)(\?|$)/i.test(media)) {
+        mountVideo(wrap, coverEl, media);
+        return true;
+      }
+      return false;
+    };
+
+    /* ① 先用 requestAPI（和播放器其它接口同一条通道，已验证可用） */
+    const params = { apple_artwork: 1, sf: 'auto' };
+    if (term) params.term = term;
+    if (id) params.id = id;
+    const viaApi = function (done) {
+      if (typeof requestAPI !== 'function') return done(false);
+      requestAPI('/api', params, { retry: 0 }).then(function (d) {
+        const ok = handleData(d);
+        done(!!ok);
+      }).catch(function (e) {
+        try { window.__appleDebug.results.push({ via: 'requestAPI', err: String((e && e.message) || e) }); } catch (x) {}
+        done(false);
+      });
+    };
+
+    /* ② requestAPI 失败或没有视频时，用裸 fetch 直连（兼容自定义 appleapi 地址） */
+    const fetchTries = [];
+    if (term) fetchTries.push(base + '/api?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto');
+    if (term) fetchTries.push(base + '/apple_artwork?term=' + encodeURIComponent(term) + '&sf=auto');
+    if (id) fetchTries.push(base + '/api?apple_artwork=1&id=' + encodeURIComponent(id) + '&sf=auto');
+    if (id) fetchTries.push(base + '/apple_artwork?id=' + encodeURIComponent(id) + '&sf=auto');
+
+    const tryFetch = function (i) {
+      if (i >= fetchTries.length) return;
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 9000) : null;
-      const optsFetch = ctrl ? { signal: ctrl.signal } : {};
-      fetch(candidates[idx] + '&timestamp=' + Date.now(), optsFetch)
+      const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+      fetch(fetchTries[i], ctrl ? { signal: ctrl.signal } : {})
         .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-        .catch(function () { return null; })
-        .then(function (d) {
+        .then(function (d) { if (timer) clearTimeout(timer); if (!handleData(d)) tryFetch(i + 1); })
+        .catch(function (e) {
           if (timer) clearTimeout(timer);
-          const data = (d && (d.data || d)) || {};
-          try {
-            window.__appleDebug.results.push({
-              idx: idx,
-              httpOk: !!d,
-              animated: (data.animated || '') ? String(data.animated).slice(0, 60) : '',
-              static: data.static ? 'yes' : '',
-              hint: data.hint || ''
-            });
-          } catch (e) {}
-
-          /* 静态高清封面（顺手升级） */
-          if (!upgradedStatic && data.static && coverEl) {
-            const cur = coverEl.getAttribute('src') || '';
-            const baseName = function (u) { return String(u || '').split('/').pop().split('?')[0]; };
-            if (baseName(cur) !== baseName(data.static)) {
-              coverEl.src = data.static;
-              upgradedStatic = true;
-              /* 角标已移除，不再创建 */
-            }
-          }
-
-          const media = data.animated || data.video || '';
-          if (!media || !/\.(mp4|m3u8)(\?|$)/i.test(media)) {
-            tryOne(idx + 1);      // 这个接口没给视频，试下一个
-            return;
-          }
-          mountVideo(wrap, coverEl, media);
+          try { window.__appleDebug.results.push({ via: 'fetch', err: String((e && e.message) || e) }); } catch (x) {}
+          tryFetch(i + 1);
         });
     };
-    tryOne(0);
+
+    viaApi(function (gotVideo) { if (!gotVideo) tryFetch(0); });
   }
 
   /* 专辑页挂载：优先用名字让服务端搜索（浏览器不再直连 iTunes），
