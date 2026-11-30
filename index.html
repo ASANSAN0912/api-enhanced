@@ -7956,11 +7956,52 @@ $('ui').addEventListener('change', () => {
     }).join('');
   }
 
+  /* 我的喜欢：带搜索框（只更新列表行，支持中文） */
+  function lkRenderRows() {
+    const rows = $('lkRows');
+    if (!rows) return;
+    const kw = (V.likedKw || '').trim().toLowerCase();
+    const songs = V.likedSongs || [];
+    const shown = kw ? songs.filter(function (s) {
+      const ar = (s.ar || s.artists || []).map(function (a) { return a.name; }).join(' ');
+      return (String(s.name || '') + ' ' + ar).toLowerCase().indexOf(kw) >= 0;
+    }) : songs;
+    V.songs = shown;                       // 点击行播放用这个数组
+    rows.innerHTML = shown.length ? shown.map(function (s, i) {
+      const ar = (s.ar || s.artists || []).map(function (a) { return a.name; }).filter(Boolean).join(' / ') || '未知歌手';
+      const on = currentSong && String(currentSong.id) === String(s.id) ? ' on' : '';
+      return '<div class="bv-row' + on + '" data-i="' + i + '" data-id="' + s.id + '">' +
+        '<div class="idx">' + (i + 1) + '</div>' +
+        '<img src="' + esc(s._cover || buildCoverUrl((s.al && s.al.picUrl) || '', '80y80')) + '" alt="">' +
+        '<div class="meta"><div class="name">' + esc(s.name || '未知歌曲') + '</div><div class="ar">' + esc(ar) + '</div></div>' +
+        '</div>';
+    }).join('') : '<div class="bv-hint">没有匹配的歌曲</div>';
+  }
+  function renderLikedView() {
+    const list = $('bvList');
+    const songs = V.likedSongs || [];
+    setTitle('我的喜欢', songs.length ? songs.length + ' 首' : '');
+    list.innerHTML =
+      '<div class="ps-search"><input id="bvLikedSearch" type="text" placeholder="在喜欢的歌里搜索（中文可输入）" value="' + esc(V.likedKw || '') + '"></div>' +
+      '<div id="lkRows"></div>';
+    lkRenderRows();
+    const inp = $('bvLikedSearch');
+    if (inp) {
+      let composing = false;
+      inp.addEventListener('compositionstart', function () { composing = true; });
+      inp.addEventListener('compositionend', function () { composing = false; V.likedKw = inp.value; lkRenderRows(); });
+      inp.addEventListener('input', function () {
+        V.likedKw = inp.value;
+        if (!composing) lkRenderRows();
+      });
+    }
+  }
   async function loadLiked() {
     bvPushView({ kind: 'liked' });
     V.view = 'liked'; navOn('liked'); show('bvList'); setTitle('我的喜欢', '');
     const list = $('bvList');
     if (!(currentCookie && currentUser && currentUser.uid)) { list.innerHTML = '<div class="bv-hint">登录后可查看</div>'; return; }
+    if (V.likedSongs && V.likedSongs.length) { renderLikedView(); return; }
     list.innerHTML = '<div class="bv-hint">加载中…</div>';
     try {
       const d = await requestAPI('/likelist', { uid: currentUser.uid });
@@ -7968,7 +8009,8 @@ $('ui').addEventListener('change', () => {
       if (!ids.length) { setTitle('我的喜欢', '0 首'); list.innerHTML = '<div class="bv-hint">还没有喜欢的歌曲</div>'; return; }
       likedIds = new Set(ids.map(String));
       const songs = await bvFetchDetails(ids);
-      renderSongList(songs, '我的喜欢');
+      V.likedSongs = songs || [];
+      renderLikedView();
     } catch (e) { list.innerHTML = '<div class="bv-hint">加载失败：' + esc(e.message || e) + '</div>'; }
   }
 
@@ -7997,29 +8039,42 @@ $('ui').addEventListener('change', () => {
 
   /* ---------- 2.6 歌单视图（含"歌单内搜歌"） ---------- */
   let PS = { id: '', name: '', songs: [], kw: '' };
-  function renderPlaylistView() {
-    V.view = 'playlist'; navOn('subscribed'); show('bvList');
-    setTitle(PS.name || '歌单', (PS.songs.length ? PS.songs.length + ' 首' : ''));
-    const list = $('bvList');
-    const kw = PS.kw.trim().toLowerCase();
+  /* 歌单内搜歌：只更新列表行，不重建输入框 → 中文输入法不会被打断 */
+  function psRenderRows() {
+    const rows = $('psRows');
+    if (!rows) return;
+    const kw = (PS.kw || '').trim().toLowerCase();
     const shown = kw ? PS.songs.filter(function (s) {
       const ar = (s.ar || s.artists || []).map(function (a) { return a.name; }).join(' ');
       return (String(s.name || '') + ' ' + ar).toLowerCase().indexOf(kw) >= 0;
     }) : PS.songs;
+    rows.innerHTML = shown.length ? shown.map(function (s, i) {
+      const ar = (s.ar || s.artists || []).map(function (a) { return a.name; }).filter(Boolean).join(' / ') || '未知歌手';
+      const idx = PS.songs.indexOf(s);
+      return '<div class="bv-row" data-ps="' + idx + '">' +
+        '<div class="idx">' + (i + 1) + '</div>' +
+        '<img src="' + esc(s._cover || buildCoverUrl((s.al && s.al.picUrl) || '', '80y80')) + '" alt="">' +
+        '<div class="meta"><div class="name">' + esc(s.name || '') + '</div><div class="ar">' + esc(ar) + '</div></div>' +
+        '</div>';
+    }).join('') : '<div class="bv-hint">没有匹配的歌曲</div>';
+  }
+  function renderPlaylistView() {
+    V.view = 'playlist'; navOn('subscribed'); show('bvList');
+    setTitle(PS.name || '歌单', (PS.songs.length ? PS.songs.length + ' 首' : ''));
+    const list = $('bvList');
     list.innerHTML =
-      '<div class="ps-search"><input id="bvPSearch" type="text" placeholder="歌单内搜歌" value="' + esc(PS.kw) + '"></div>' +
-      (shown.length ? shown.map(function (s, i) {
-        const ar = (s.ar || s.artists || []).map(function (a) { return a.name; }).filter(Boolean).join(' / ') || '未知歌手';
-        const idx = PS.songs.indexOf(s);
-        return '<div class="bv-row" data-ps="' + idx + '">' +
-          '<div class="idx">' + (i + 1) + '</div>' +
-          '<img src="' + esc(s._cover || buildCoverUrl((s.al && s.al.picUrl) || '', '80y80')) + '" alt="">' +
-          '<div class="meta"><div class="name">' + esc(s.name || '') + '</div><div class="ar">' + esc(ar) + '</div></div>' +
-          '</div>';
-      }).join('') : '<div class="bv-hint">没有匹配的歌曲</div>');
+      '<div class="ps-search"><input id="bvPSearch" type="text" placeholder="歌单内搜歌（中文可输入）" value="' + esc(PS.kw) + '"></div>' +
+      '<div id="psRows"></div>';
+    psRenderRows();
     const inp = $('bvPSearch');
     if (inp) {
-      inp.addEventListener('input', function () { PS.kw = inp.value; const pos = inp.selectionStart; renderPlaylistView(); const n = $('bvPSearch'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+      let composing = false;
+      inp.addEventListener('compositionstart', function () { composing = true; });
+      inp.addEventListener('compositionend', function () { composing = false; PS.kw = inp.value; psRenderRows(); });
+      inp.addEventListener('input', function () {
+        PS.kw = inp.value;
+        if (!composing) psRenderRows();     // 输入法组词期间不刷新，避免打断
+      });
     }
   }
   async function loadPlaylist(id, name) {
