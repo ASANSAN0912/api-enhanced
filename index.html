@@ -1707,6 +1707,326 @@
     text-shadow: 0 0 10px rgba(140,190,255, calc(0.55 * var(--hl-a))),
                  0 0 22px rgba(80,140,255, calc(0.28 * var(--hl-a))) !important;
   }
+
+  /* ==== bigview layout v2 ==== */
+  #bigView{ display:flex; flex-direction:column; }
+  #bigView .bv-body{ flex:1; display:flex; min-height:0; gap:0; }
+
+  /* ---- 左侧栏 ---- */
+  #bigView .bv-side{
+    width:212px !important; flex:0 0 212px !important;
+    display:flex !important; flex-direction:column !important; gap:10px;
+    padding:14px 12px 10px !important; box-sizing:border-box;
+    border-right:1px solid rgba(20,32,48,.10) !important;
+    background:rgba(20,32,48,.035) !important; overflow-y:auto;
+  }
+  #bigView .side-search{ display:flex; gap:6px; }
+  #bigView .side-search input{
+    flex:1; min-width:0; height:30px; padding:0 12px; border-radius:15px;
+    border:1px solid rgba(20,32,48,.16); background:rgba(255,255,255,.75);
+    color:#111827; font-size:12px; outline:none; font-family:inherit;
+  }
+  #bigView .side-search input:focus{ border-color:rgba(20,32,48,.38); }
+  #bigView .side-search button{
+    flex:0 0 auto; height:30px; padding:0 12px; border-radius:15px; border:0;
+    background:#111827; color:#fff; font-size:12px; cursor:pointer; font-family:inherit;
+  }
+  #bigView .side-nav{ display:flex; flex-direction:column; gap:6px; margin-top:2px; }
+  #bigView .side-pill{
+    display:block; width:100%; text-align:center; height:32px; line-height:32px;
+    border-radius:16px; border:1px solid rgba(20,32,48,.14);
+    background:rgba(255,255,255,.6); color:#2b3a4d; font-size:12.5px;
+    cursor:pointer; font-family:inherit; padding:0 10px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  #bigView .side-pill:hover{ background:rgba(255,255,255,.95); }
+  #bigView .side-pill.on{ background:#111827; color:#fff; border-color:#111827; }
+  #bigView .side-playlists{
+    display:flex; flex-direction:column; gap:6px; margin-top:6px;
+    overflow-y:auto; min-height:0; flex:1 1 auto;
+  }
+  #bigView .side-playlists .side-pill{ font-size:12px; height:30px; line-height:30px; text-align:left; padding:0 12px; }
+  #bigView .side-user{ margin-top:auto; display:flex; align-items:center; gap:8px; padding:8px 2px 2px; }
+  #bigView .side-user .user-avatar{ width:30px; height:30px; border-radius:50%; object-fit:cover; flex:0 0 auto; }
+  #bigView .side-user .user-details{ min-width:0; flex:1; }
+  #bigView .side-user .user-name{ font-size:12.5px; color:#111827; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #bigView .side-user .user-status{ font-size:10.5px; color:#6b7487; }
+  #bigView .side-user .login-btn{ height:30px; padding:0 12px; border-radius:15px; }
+  #bigView .bv-side-foot{ margin-top:8px !important; padding-top:8px !important; }
+
+  /* ---- 主区 ---- */
+  #bigView .bv-main{ flex:1; min-width:0; display:flex; flex-direction:column; }
+  #bigView .bv-topbar{
+    flex:0 0 auto; display:flex; align-items:center; gap:10px;
+    padding:12px 18px 10px;
+  }
+  #bigView #bvMainTitle{ font-size:20px; font-weight:600; color:#111827; }
+  #bigView #bvMainSub{ font-size:12px; color:#6b7487; }
+  #bigView .bv-topbar #bvMinBtn{ margin-left:auto; }
+  #bigView .bv-home, #bigView .bv-list, #bigView .bv-album, #bigView .bv-settings{
+    flex:1; min-height:0; overflow-y:auto; padding:0 18px 18px;
+  }
+  #bigView .bv-home{ padding-top:0; }
+  #bigView .bv-h1{ display:none; }        /* 标题移到 topbar */
+
+  /* 主页：大卡片行 */
+  #bigView .bv-frow{ gap:14px; padding:2px 2px 12px; }
+  #bigView .bv-fcard{
+    flex:0 0 200px !important; width:200px !important; height:200px !important;
+    border-radius:12px !important; position:relative; overflow:hidden;
+  }
+  #bigView .bv-fcard .thumb{ position:absolute; inset:0; }
+  #bigView .bv-fcard .ft{
+    position:absolute; left:8px; right:8px; bottom:8px; height:auto !important; max-height:none !important;
+    padding:8px 10px !important; border-radius:9px !important;
+    background:rgba(17,24,39,.62) !important; color:#fff !important;
+  }
+  #bigView .bv-fcard .ft b{ font-size:12.5px !important; color:#fff !important; }
+  #bigView .bv-fcard .ft .tip{ color:rgba(255,255,255,.82) !important; font-size:11px !important; }
+
+  /* 主页：两列歌曲行（小缩略图 + 两行文字） */
+  #bigView .bv-grid{ display:grid; grid-template-columns:1fr 1fr; gap:2px 22px; }
+  #bigView .bv-song{ padding:6px 8px; border-radius:9px; }
+  #bigView .bv-song img{ width:34px; height:34px; border-radius:6px; }
+  #bigView .bv-song .n{ font-size:12.5px; }
+  #bigView .bv-song .a{ font-size:11px; }
+
+  /* 歌单内搜歌 */
+  #bigView .ps-search{ display:flex; gap:8px; align-items:center; padding:0 0 10px; }
+  #bigView .ps-search input{
+    flex:1; height:34px; padding:0 14px; border-radius:17px; border:1px solid rgba(20,32,48,.16);
+    background:rgba(255,255,255,.8); color:#111827; font-size:12.5px; outline:none; font-family:inherit;
+  }
+  #bigView .ps-search input:focus{ border-color:rgba(20,32,48,.40); }
+
+  /* 专辑页 */
+  #bigView .alb-head{ display:flex; gap:18px; align-items:flex-start; padding:2px 0 16px; }
+  #bigView .alb-cover{
+    width:184px; height:184px; border-radius:12px; object-fit:cover; flex:0 0 auto;
+    background:rgba(20,32,48,.08); box-shadow:0 10px 26px rgba(20,32,48,.16);
+  }
+  #bigView .alb-meta{ min-width:0; flex:1; padding-top:6px; }
+  #bigView .alb-name{ font-size:20px; font-weight:600; color:#111827; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #bigView .alb-artist{ font-size:13px; color:#4b5565; margin-top:6px; }
+  #bigView .alb-sub{ font-size:12px; color:#6b7487; margin-top:4px; }
+  #bigView .alb-actions{ margin-top:14px; display:flex; gap:10px; }
+  #bigView .alb-play{
+    height:34px; padding:0 20px; border-radius:17px; border:0; background:#111827; color:#fff;
+    font-size:12.5px; cursor:pointer; font-family:inherit;
+  }
+  #bigView .alb-tracks{ margin-top:6px; }
+  #bigView .alb-tr{
+    display:flex; align-items:center; gap:12px; padding:8px 10px; border-radius:9px; cursor:pointer;
+  }
+  #bigView .alb-tr:hover{ background:rgba(20,32,48,.05); }
+  #bigView .alb-tr.on{ background:rgba(20,32,48,.08); }
+  #bigView .alb-tr .no{ width:26px; text-align:right; color:#93a3b8; font-size:12px; flex:0 0 auto; }
+  #bigView .alb-tr .nm{ flex:1; min-width:0; font-size:12.5px; color:#111827; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #bigView .alb-tr .du{ flex:0 0 auto; font-size:11.5px; color:#93a3b8; font-variant-numeric:tabular-nums; }
+
+  /* ==== header + top gradient blur ==== */
+  #bigView .bv-main{ position:relative; }
+  /* 标题栏保持干净：不加底色/描边/磨砂，避免出现色带 */
+  #bigView .bv-home,
+  #bigView .bv-list,
+  #bigView .bv-album,
+  #bigView .bv-settings{
+    padding-top:0 !important;
+  }
+  /* 标题栏与内容都保持最朴素的布局：不加任何模糊/渐变/底色，
+     因此不存在任何色差。内容在自己的滚动区域内滚动。 */
+  #bigView .bv-main{ position:relative; }
+  #bigView .bv-topbar{
+    position:static !important;
+    padding:12px 18px 10px !important;
+    background:transparent !important;
+    border-bottom:0 !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+    -webkit-mask-image:none !important;
+    mask-image:none !important;
+    height:auto !important;
+    z-index:auto !important;
+  }
+  #bigView .bv-home,
+  #bigView .bv-list,
+  #bigView .bv-album,
+  #bigView .bv-settings{
+    padding-top:0 !important;
+  }
+  #bigView .bv-blur{ display:none !important; }
+  /* ==== side nav rows ==== */
+  /* 参考截图：分区标题 + 纯文字导航行，选中项为浅蓝圆角块 */
+  #bigView .side-nav{ display:flex; flex-direction:column; gap:2px; margin-top:0; }
+  #bigView .side-sec{
+    font-size:11px; color:#8b9ab1; letter-spacing:.4px;
+    padding:12px 12px 4px; margin:0;
+  }
+  #bigView .side-sec:first-child{ padding-top:2px; }
+  #bigView .side-pill{
+    display:block; width:100%; text-align:left; box-sizing:border-box;
+    height:34px; line-height:34px; padding:0 12px; margin:0;
+    border:0; border-radius:8px; background:transparent;
+    color:#1b2436 !important; font-size:13px; font-family:inherit; cursor:pointer;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    transition:background .14s, color .14s;
+  }
+  #bigView .side-pill:hover{ background:rgba(20,32,48,.06) !important; }
+  #bigView .side-pill.on{
+    background:rgba(122,170,240,.55) !important;
+    color:#0f1c2e !important;
+  }
+  #bigView .side-playlists{ margin-top:0; gap:2px; }
+  #bigView .side-playlists .side-pill{
+    height:32px; line-height:32px; font-size:12.5px; text-align:left;
+    color:#3a475d !important; padding:0 12px;
+  }
+  #bigView .side-playlists .side-pill.on{ color:#0f1c2e !important; }
+
+  /* 深色胶囊上的白字（#bigView 全局颜色规则带 !important，需要显式覆盖） */
+  #bigView .side-pill{ color:#2b3a4d !important; }
+  #bigView .side-pill.on,
+  #bigView .side-pill.on *{ color:#0f1c2e !important; }
+  #bigView .side-search button{ color:#ffffff !important; }
+  #bigView .alb-play{ color:#ffffff !important; }
+  #bigView .bv-fcard .ft b,
+  #bigView .bv-fcard .ft .tip{ color:#ffffff !important; }
+  /* 底部播放条收窄一点，给主区更多空间 */
+  #bigView .bv-foot{ padding:8px 16px !important; gap:10px !important; }
+  #bigView .bv-fcover img{ width:38px; height:38px; border-radius:7px; }
+  #bigView .bv-fmeta{ width:130px; }
+
+  /* ==== apple artwork ==== */
+  /* 专辑页封面右上角小角标 */
+  #bigView .alb-cover-wrap{ position:relative; flex:0 0 auto; }
+  #bigView .alb-cover{ display:block; cursor:zoom-in; }
+  #bigView .alb-badge{
+    position:absolute; right:8px; bottom:8px;
+    padding:3px 8px; border-radius:10px;
+    background:rgba(17,24,39,.62); color:#fff; font-size:10.5px;
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    opacity:0; transform:translateY(4px); transition:opacity .18s, transform .18s;
+    pointer-events:none;
+  }
+  #bigView .alb-cover-wrap:hover .alb-badge{ opacity:1; transform:none; }
+
+  /* 动态封面预览浮层 */
+  #artPreview{
+    position:fixed; inset:0; z-index:80; display:none;
+    align-items:center; justify-content:center;
+    background:rgba(6,8,12,.78); backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+  }
+  #artPreview.show{ display:flex; }
+  #artPreview .ap-card{
+    position:relative; width:min(62vmin, 560px); aspect-ratio:1/1;
+    border-radius:18px; overflow:hidden; background:#0d1016;
+    box-shadow:0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08);
+  }
+  #artPreview .ap-img{
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    animation:apKen 18s ease-in-out infinite alternate;
+    transform-origin:55% 45%;
+  }
+  @keyframes apKen{
+    0%   { transform:scale(1.02) translate(-0.6%, -0.4%); }
+    100% { transform:scale(1.10) translate(0.8%, 0.6%); }
+  }
+  /* 缓慢扫过的高光，模拟动态封面的呼吸感 */
+  #artPreview .ap-shine{
+    position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(115deg,
+      rgba(255,255,255,0) 30%,
+      rgba(255,255,255,.10) 46%,
+      rgba(255,255,255,.20) 52%,
+      rgba(255,255,255,.06) 60%,
+      rgba(255,255,255,0) 74%);
+    background-size:250% 250%;
+    animation:apShine 7s ease-in-out infinite;
+    mix-blend-mode:screen;
+  }
+  @keyframes apShine{
+    0%   { background-position:120% 0; }
+    100% { background-position:-20% 0; }
+  }
+  #artPreview .ap-close{
+    position:absolute; top:10px; right:10px; z-index:2;
+    width:30px; height:30px; border:0; border-radius:50%; cursor:pointer;
+    background:rgba(0,0,0,.45); color:#fff; font-size:16px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #artPreview .ap-close:hover{ background:rgba(0,0,0,.7); }
+  #artPreview .ap-meta{
+    position:absolute; left:0; right:0; bottom:0; z-index:2;
+    padding:14px 16px 12px; color:#fff;
+    background:linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0));
+    font-size:12px; line-height:1.5;
+  }
+  #artPreview .ap-title{ font-size:14px; font-weight:600; margin-bottom:2px; }
+  #artPreview .ap-sub{ color:rgba(255,255,255,.72); font-size:11.5px; }
+
+  /* 返回按钮 */
+  #bigView .bv-back{
+    flex:0 0 auto; width:30px; height:30px; padding:0; margin-right:2px;
+    display:flex; align-items:center; justify-content:center;
+    border:0; border-radius:8px; background:transparent; cursor:pointer;
+    color:#111827; opacity:.55; transition:opacity .15s, background .15s;
+  }
+  #bigView .bv-back:hover{ opacity:1; background:rgba(20,32,48,.08); }
+  #bigView .bv-back[hidden]{ display:none; }
+
+  /* ==== inline art anim ==== */
+  /* 专辑页封面：找到 Apple 高清封面时在封面框内做缓慢缩放/扫光（内联动态展示） */
+  #bigView .alb-cover-wrap{ position:relative; flex:0 0 auto; width:184px; height:184px; border-radius:12px; overflow:hidden;
+    box-shadow:0 10px 26px rgba(20,32,48,.16); background:rgba(20,32,48,.08); }
+  #bigView .alb-cover-wrap .alb-cover{ width:100%; height:100%; border-radius:0; box-shadow:none; }
+  #bigView .alb-cover-wrap.anim .alb-cover{
+    animation:apKen 22s ease-in-out infinite alternate;
+    transform-origin:55% 45%;
+    will-change:transform;
+  }
+  @keyframes apKen{
+    0%   { transform:scale(1.02) translate(-0.5%,-0.3%); }
+    100% { transform:scale(1.09) translate(0.7%,0.5%); }
+  }
+  #bigView .alb-cover-wrap .alb-shine{
+    position:absolute; inset:0; pointer-events:none; opacity:0;
+    background:linear-gradient(115deg,
+      rgba(255,255,255,0) 34%,
+      rgba(255,255,255,.12) 47%,
+      rgba(255,255,255,.22) 52%,
+      rgba(255,255,255,.06) 60%,
+      rgba(255,255,255,0) 72%);
+    background-size:250% 250%;
+    mix-blend-mode:screen;
+  }
+  #bigView .alb-cover-wrap.anim .alb-shine{
+    opacity:1; animation:apShine 8s ease-in-out infinite;
+  }
+  @keyframes apShine{
+    0%   { background-position:130% 0; }
+    100% { background-position:-30% 0; }
+  }
+  #bigView .alb-cover-wrap .alb-badge{
+    position:absolute; right:8px; bottom:8px; z-index:3;
+    padding:3px 8px; border-radius:10px; font-size:10.5px; color:#fff;
+    background:rgba(17,24,39,.6); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    opacity:0; transition:opacity .2s;
+  }
+  #bigView .alb-cover-wrap:hover .alb-badge{ opacity:1; }
+
+  /* 搜索筛选 chips */
+  #bigView .srch-tabs{ display:flex; gap:8px; padding:0 0 10px; }
+  #bigView .srch-tab{
+    height:28px; padding:0 14px; border-radius:14px; cursor:pointer;
+    border:1px solid rgba(20,32,48,.16); background:rgba(255,255,255,.6);
+    color:#2b3a4d; font-size:12px; font-family:inherit;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  #bigView .srch-tab:hover{ background:rgba(255,255,255,.95); }
+  #bigView .srch-tab{ color:#2b3a4d !important; }
+  #bigView .srch-tab.on{ background:#111827 !important; border-color:#111827 !important; color:#ffffff !important; }
 </style>
 
 </head>
@@ -2117,12 +2437,12 @@
       <div id="bvFArtist">—</div>
     </div>
     <div class="bv-fctrl">
-      <button class="bv-btn" type="button" id="bvPrev" title="上一首">&#9198;</button>
+      <button class="bv-btn" type="button" id="bvPrev" title="上一首"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></svg></button>
       <button class="bv-btn song-play-pause" type="button" id="bvPlay" title="播放 / 暂停" aria-label="播放或暂停" disabled>&#9654;</button>
-      <button class="bv-btn" type="button" id="bvNext" title="下一首">&#9197;</button>
+      <button class="bv-btn" type="button" id="bvNext" title="下一首"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></svg></button>
       <div class="song-progress bv-prog" title="点击跳转"><div class="song-progress-fill"></div></div>
       <span class="song-time">0:00 / 0:00</span>
-      <button class="bv-btn heart" type="button" id="bvLike" title="喜欢这首歌">&#9825;</button>
+      <button class="bv-btn heart" type="button" id="bvLike" title="喜欢这首歌"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-8.6C1.4 7.9 3.4 5 6.4 5c1.9 0 3.3 1 4.6 2.4C12.3 6 13.7 5 15.6 5c3 0 5 2.9 3.4 6.4-2 4.2-9 8.6-9 8.6z"/></svg></button>
     </div>
   </footer>
 </div>
@@ -7272,6 +7592,904 @@ $('ui').addEventListener('input', () => renderLyricPreview());
 $('ui').addEventListener('change', () => {
   syncBgSeg(); syncRingPane(); syncRainAdv(); renderLyricPreview();
 });
+/* ==== bigview v2 ==== */
+(function bigViewV2() {
+  const big = $('bigView');
+  if (!big) return;
+
+  /* ---------- 2.1 重建内部结构（保留 footer 播放条与所有既有 id） ---------- */
+  function build() {
+    big.innerHTML = `
+      <div class="bv-body">
+        <aside class="bv-side">
+          <div class="side-search">
+            <input id="bvSearchInput" type="text" placeholder="搜索歌曲 / 歌手" autocomplete="off">
+            <button id="bvSearchBtn" type="button">搜索</button>
+          </div>
+          <div class="side-nav" id="bvNav">
+            <div class="side-sec">发现</div>
+            <button class="bv-nav side-pill" type="button" data-nav="home">首页</button>
+            <div class="side-sec">我的音乐</div>
+            <button class="bv-nav side-pill" type="button" data-nav="liked">我喜欢的音乐</button>
+            <button class="bv-nav side-pill" type="button" data-nav="recent">最近播放</button>
+            <button class="bv-nav side-pill" type="button" data-nav="subscribed">收藏的歌单</button>
+            <button class="bv-nav side-pill" type="button" data-nav="created">创建的歌单</button>
+            <div class="side-sec">其他</div>
+            <button class="bv-nav side-pill" type="button" data-nav="settings">设置</button>
+          </div>
+          <div class="side-sec">歌单</div>
+          <div class="side-playlists" id="bvPlaylistBox"></div>
+          <div class="side-user" id="bvUser"></div>
+          <div class="bv-side-foot">
+            <div class="lic-note">本页使用的第三方作品</div>
+            <button class="bv-lic" type="button" data-lic="jizura">PV 引擎 JIZURA · MIT</button>
+            <button class="bv-lic" type="button" data-lic="ncmapi">网易云音乐 API · MIT</button>
+          </div>
+        </aside>
+        <main class="bv-main">
+          <div class="bv-topbar">
+            <button id="bvBackBtn" class="bv-back" type="button" title="返回上一层" aria-label="返回上一层" hidden>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <div id="bvMainTitle">主页</div>
+            <div id="bvMainSub"></div>
+            <button id="bvMinBtn" type="button" title="收起大视口" aria-label="收起大视口">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="2" y1="6" x2="10" y2="6"/></svg>
+            </button>
+          </div>
+          <div class="bv-home" id="bvHome"></div>
+          <div class="bv-album" id="bvAlbum" style="display:none"></div>
+          <div class="bv-settings" id="bvSettingsBox"></div>
+          <div class="bv-list" id="bvList"></div>
+          <div class="bv-blur top" id="bvBlurTop"><i style="--b:20px"></i><i style="--b:16px"></i><i style="--b:12px"></i><i style="--b:9px"></i><i style="--b:5px"></i><i style="--b:2px"></i></div>
+          <div class="bv-blur bottom" id="bvBlurBottom"></div>
+        </main>
+      </div>
+      <footer class="bv-foot">
+        <div class="bv-fcover"><img id="bvCover" alt=""></div>
+        <div class="bv-fmeta">
+          <div id="bvFName">未播放</div>
+          <div id="bvFArtist">—</div>
+        </div>
+        <div class="bv-fctrl">
+          <button class="bv-btn" type="button" id="bvPrev" title="上一首">&#9198;</button>
+          <button class="bv-btn song-play-pause" type="button" id="bvPlay" title="播放 / 暂停" aria-label="播放或暂停" disabled>&#9654;</button>
+          <button class="bv-btn" type="button" id="bvNext" title="下一首">&#9197;</button>
+          <div class="song-progress bv-prog" title="点击跳转"><div class="song-progress-fill"></div></div>
+          <span class="song-time">0:00 / 0:00</span>
+          <button class="bv-btn heart" type="button" id="bvLike" title="喜欢这首歌">&#9825;</button>
+        </div>
+      </footer>`;
+  }
+
+  /* ---------- 2.2 视图切换 ---------- */
+  const V = { view: 'home', playlistId: '', playlistName: '', albumId: '', songs: [], album: null, homeSongs: [] };
+
+  function show(el) {
+    ['bvHome', 'bvAlbum', 'bvList'].forEach(function (id) {
+      const n = $(id);
+      if (n) {
+        n.style.display = (id === el) ? 'block' : 'none';
+        if (id === el) { try { n.scrollTop = 0; } catch (e) {} }
+      }
+    });
+    const set = $('bvSettingsBox');
+    if (set) set.style.display = 'none';
+    document.body.classList.remove('bv-settings-on');
+    if (typeof bvHideSettings === 'function') bvHideSettings();
+    document.body.classList.remove('bv-home-on');   // 旧 CSS 用这个类控制显示，统一改成内联
+  }
+  /* 模糊带定位：顶部条贴在 topbar 下方，底部条贴在播放条上方 */
+  function positionBlurStrips() {
+    try {
+      const top = $('bvBlurTop');
+      if (top) top.style.display = 'none';
+      const bottom = $('bvBlurBottom');
+      if (bottom) bottom.style.display = 'none';
+    } catch (e) { /* 忽略 */ }
+  }
+
+  /* 视图历史（用于返回上一层） */
+  function bvPushView(entry) {
+    V.history = V.history || [];
+    const cur = V.currentView || null;
+    if (cur) V.history.push(cur);
+    if (V.history.length > 30) V.history.shift();
+    V.currentView = entry;
+    bvSyncBackBtn();
+  }
+  function bvSyncBackBtn() {
+    const b = $('bvBackBtn');
+    if (b) b.hidden = !(V.history && V.history.length);
+  }
+  function bvGoBack() {
+    if (!V.history || !V.history.length) return;
+    const prev = V.history.pop();
+    V.currentView = prev;
+    bvSyncBackBtn();
+    if (prev.kind === 'home') loadHome();
+    else if (prev.kind === 'liked') loadLiked();
+    else if (prev.kind === 'recent') loadRecent();
+    else if (prev.kind === 'playlists') loadPlaylists(prev.only);
+    else if (prev.kind === 'playlist') loadPlaylist(prev.id, prev.name);
+    else if (prev.kind === 'album') loadAlbum(prev.id, prev.name);
+    else if (prev.kind === 'search') runSearch(prev.kw, prev.type);
+    else if (prev.kind === 'settings') showSettingsView();
+  }
+
+  function showSettingsView() {
+    ['bvHome', 'bvAlbum', 'bvList'].forEach(function (id) {
+      const n = $(id);
+      if (n) n.style.display = 'none';
+    });
+    const set = $('bvSettingsBox');
+    if (set) {
+      set.style.display = 'block';
+      try { set.scrollTop = 0; } catch (e) {}
+      // 旧逻辑会把设置面板塞进这个容器，这里保证容器可见且占满
+      set.style.flex = '1';
+      set.style.minHeight = '0';
+      set.style.overflowY = 'auto';
+    }
+    document.body.classList.remove('bv-home-on');
+    document.body.classList.add('bv-settings-on');
+    if (typeof bvShowSettings === 'function') bvShowSettings();
+    if (!V.currentView || V.currentView.kind !== 'settings') { bvPushView({ kind: 'settings' }); }
+    bvSyncBackBtn();
+  }
+
+  function setTitle(t, sub) {
+    const a = $('bvMainTitle'), b = $('bvMainSub');
+    if (a) a.textContent = t || '';
+    if (b) b.textContent = sub || '';
+  }
+  function esc(x) {
+    return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function navOn(name) {
+    document.querySelectorAll('#bvNav .shadow, #bvNav .side-pill').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-nav') === name);
+    });
+    document.querySelectorAll('#bvPlaylistBox .side-pill').forEach(function (b) { b.classList.remove('on'); });
+  }
+
+  /* ---------- 2.3 侧栏：歌单列表 / 用户 ---------- */
+  function renderPlaylistSide(arr) {
+    const box = $('bvPlaylistBox');
+    if (!box) return;
+    const items = (arr || V.playlists || []).slice(0, 200);
+    box.innerHTML = items.map(function (p) {
+      return '<button class="side-pill" type="button" data-pl="' + p.id + '" title="' + esc(p.name) + '">' + esc(p.name) + '</button>';
+    }).join('');
+  }
+  function renderUser() {
+    const box = $('bvUser');
+    if (!box) return;
+    const logged = !!(currentCookie && currentUser && currentUser.uid);
+    if (logged) {
+      box.innerHTML = '<img class="user-avatar" src="' + esc(currentUser.avatarUrl || '') + '" alt="">' +
+        '<div class="user-details"><div class="user-name">' + esc(currentUser.nickname || '已登录') + '</div>' +
+        '<div class="user-status">已登录</div></div>' +
+        '<button class="bv-btn" type="button" data-logout="1" title="退出登录">⏻</button>';
+    } else {
+      box.innerHTML = '<div class="user-details"><div class="user-name">未登录</div>' +
+        '<div class="user-status">登录后同步歌单</div></div>' +
+        '<button class="login-btn" type="button" data-act="login">登录</button>';
+    }
+  }
+
+  /* 根据"你喜欢的歌"做推荐：
+     ① /recommend/songs（每日推荐，按口味算）
+     ② 拿一首喜欢的歌走 /simi/song（相似歌曲，间接也是口味推荐）
+     ③ 都没拿到就退回 /personalized/newsong（新歌） */
+  async function fetchRecommendSongs() {
+    const logged = !!(currentCookie && currentUser && currentUser.uid);
+    if (logged) {
+      try {
+        const d = await requestAPI('/recommend/songs', {});
+        const arr = bvArr(d).map(bvNormSong).filter(function (x) { return x && x.id; });
+        if (arr.length) return { songs: arr, byTaste: true };
+      } catch (e) { /* 后端可能没有这个接口 */ }
+      try {
+        const lk = await requestAPI('/likelist', { uid: currentUser.uid });
+        const ids = (lk && (lk.ids || (lk.data && lk.data.ids))) || [];
+        if (ids.length) {
+          const seed = ids[Math.floor(Math.random() * Math.min(ids.length, 20))];
+          const sd = await requestAPI('/simi/song', { id: seed });
+          const arr = bvArr(sd).map(bvNormSong).filter(function (x) { return x && x.id; });
+          if (arr.length) return { songs: arr, byTaste: true };
+        }
+      } catch (e) { /* 忽略，继续兜底 */ }
+    }
+    const d = await requestAPI('/personalized/newsong', { limit: 12 }).catch(function () { return null; });
+    const arr = bvArr(d).map(bvNormSong).filter(function (x) { return x && x.id; });
+    return { songs: arr, byTaste: false };
+  }
+
+  /* ---------- 2.4 主页 ---------- */
+  async function loadHome() {
+    if (V.currentView && V.currentView.kind !== 'home') bvPushView({ kind: 'home' });
+    else if (!V.currentView) { V.currentView = { kind: 'home' }; }
+    V.view = 'home'; navOn('home'); show('bvHome'); setTitle('主页', '');
+    bvSyncBackBtn();
+    const box = $('bvHome');
+    if (!box) return;
+    loadSidePlaylists();
+    if (V.homeLoaded) return;
+    box.innerHTML = '<div class="bv-hint">加载中…</div>';
+    try {
+      const [pl, rec, al] = await Promise.all([
+        requestAPI('/personalized/playlist', { limit: 8 }).catch(function () { return requestAPI('/top/playlist', { order: 'hot', limit: 8 }).catch(function () { return null; }); }),
+        fetchRecommendSongs(),
+        requestAPI('/album/newest', {}).catch(function () { return null; })
+      ]);
+      const plays = (pl && (pl.result || pl.data)) || [];
+      const songs = ((rec && rec.songs) || []).slice(0, 12);
+      const byTaste = !!(rec && rec.byTaste);
+      V.homeSongs = songs;
+      const cards = plays.slice(0, 8).map(function (p) {
+        return '<div class="bv-fcard" data-pl="' + p.id + '">' +
+          '<div class="thumb"><img src="' + esc(buildCoverUrl(p.picUrl || p.coverImgUrl || '', '400y400')) + '" alt=""></div>' +
+          '<div class="ft"><b>' + esc(p.name || '') + '</b><span class="tip">' + esc(p.copywriter || (p.trackCount ? p.trackCount + ' 首' : '')) + '</span></div>' +
+          '</div>';
+      }).join('');
+      const songRows = songs.map(function (n, i) {
+        const ar = (n.ar || []).map(function (a) { return a.name; }).filter(Boolean).join(' / ');
+        return '<div class="bv-song" data-hs="' + i + '">' +
+          '<img src="' + esc(n._cover || '') + '" alt="">' +
+          '<div class="mt"><div class="n">' + esc(n.name) + '</div><div class="a">' + esc(ar) + '</div></div>' +
+          '</div>';
+      }).join('');
+      const albums = ((al && (al.albums || al.data)) || []).slice(0, 8);
+      const albumCells = albums.map(function (a) {
+        return '<div class="bv-cell" data-album="' + (a.id || '') + '">' +
+          '<img src="' + esc(buildCoverUrl(a.picUrl || '', '200y200')) + '" alt="">' +
+          '<div class="n">' + esc(a.name || '') + '</div>' +
+          '<div class="a">' + esc((a.artist && a.artist.name) || (a.artists && a.artists[0] && a.artists[0].name) || '') + '</div>' +
+          '</div>';
+      }).join('');
+      box.innerHTML =
+        (cards ? '<div class="bv-frow">' + cards + '</div>' : '') +
+        (songRows ? '<div class="bv-sec2"><span class="t">' + (byTaste ? '根据你的喜欢推荐' : '新歌速递') + '</span><span class="m">' + (byTaste ? '来自你的口味' : '登录后可按口味推荐') + '</span></div><div class="bv-grid">' + songRows + '</div>' : '') +
+        (albumCells ? '<div class="bv-sec2"><span class="t">新专辑</span></div><div class="bv-row">' + albumCells + '</div>' : '') +
+        (!cards && !songRows && !albumCells ? '<div class="bv-hint">暂无内容</div>' : '');
+      V.homeLoaded = true;
+    } catch (e) {
+      box.innerHTML = '<div class="bv-hint">加载失败：' + esc(e.message || e) + '</div>';
+    }
+  }
+
+  /* ---------- 2.5 歌曲列表（我的喜欢 / 最近播放 / 搜索结果） ---------- */
+  /* 搜索结果：按类型渲染（歌曲 / 专辑 / 歌单） */
+  const SEARCH_TYPES = [
+    { key: 'song', label: '歌曲', type: 1 },
+    { key: 'album', label: '专辑', type: 10 },
+    { key: 'playlist', label: '歌单', type: 1000 }
+  ];
+  function searchTypeOf(key) {
+    return SEARCH_TYPES.find(function (x) { return x.key === key; }) || SEARCH_TYPES[0];
+  }
+  function renderSearchView(kw) {
+    const list = $('bvList');
+    if (!list) return;
+    show('bvList');
+    const t = searchTypeOf(V.searchType);
+    setTitle('搜索：' + kw, t.label + ' · ' + (V.searchRows ? V.searchRows.length : 0) + ' 条');
+    const tabs = '<div class="srch-tabs">' + SEARCH_TYPES.map(function (x) {
+      return '<button class="srch-tab' + (x.key === V.searchType ? ' on' : '') + '" type="button" data-searchtype="' + x.key + '">' + x.label + '</button>';
+    }).join('') + '</div>';
+    const rows = V.searchRows || [];
+    let body = '';
+    if (!rows.length) {
+      body = '<div class="bv-hint">没有找到' + t.label + '</div>';
+    } else if (V.searchType === 'song') {
+      body = rows.map(function (sx, i) {
+        const ar = (sx.ar || sx.artists || []).map(function (a) { return a.name; }).filter(Boolean).join(' / ') || '未知歌手';
+        return '<div class="bv-row" data-i="' + i + '">' +
+          '<div class="idx">' + (i + 1) + '</div>' +
+          '<img src="' + esc(sx._cover || '') + '" alt="">' +
+          '<div class="meta"><div class="name">' + esc(sx.name || '') + '</div><div class="ar">' + esc(ar) + '</div></div>' +
+          '</div>';
+      }).join('');
+      V.songs = rows;
+    } else if (V.searchType === 'album') {
+      body = rows.map(function (a, i) {
+        const ar = (a.artist && a.artist.name) || (a.artists || []).map(function (x) { return x.name; }).join(' / ') || '';
+        return '<div class="bv-row" data-album-search="' + (a.id || '') + '">' +
+          '<div class="idx">' + (i + 1) + '</div>' +
+          '<img src="' + esc(buildCoverUrl(a.picUrl || '', '80y80')) + '" alt="">' +
+          '<div class="meta"><div class="name">' + esc(a.name || '') + '</div><div class="ar">' + esc(ar) + (a.size ? ' · ' + a.size + ' 首' : '') + '</div></div>' +
+          '</div>';
+      }).join('');
+    } else {
+      body = rows.map(function (p, i) {
+        const who = (p.creator && p.creator.nickname) || '';
+        return '<div class="bv-row" data-pl-search="' + (p.id || '') + '">' +
+          '<div class="idx">' + (i + 1) + '</div>' +
+          '<img src="' + esc(buildCoverUrl(p.coverImgUrl || p.picUrl || '', '80y80')) + '" alt="">' +
+          '<div class="meta"><div class="name">' + esc(p.name || '') + '</div><div class="ar">' + esc(who) + (p.trackCount ? ' · ' + p.trackCount + ' 首' : '') + '</div></div>' +
+          '</div>';
+      }).join('');
+    }
+    list.innerHTML = '<div class="ps-search"><input id="bvPSearchKw" type="text" placeholder="搜索歌曲 / 专辑 / 歌单" value="' + esc(kw) + '"></div>' + tabs + body;
+    const inp = $('bvPSearchKw');
+    if (inp) {
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { V.lastKw = inp.value.trim(); runSearch(V.lastKw); }
+      });
+    }
+  }
+
+  function renderSongList(songs, title, sub) {
+    const list = $('bvList');
+    if (!list) return;
+    V.songs = songs || [];
+    setTitle(title, sub || (V.songs.length ? V.songs.length + ' 首' : ''));
+    if (!V.songs.length) { list.innerHTML = '<div class="bv-hint">这里还没有内容</div>'; return; }
+    list.innerHTML = V.songs.map(function (s, i) {
+      const ar = (s.ar || s.artists || []).map(function (a) { return a.name; }).filter(Boolean).join(' / ') || '未知歌手';
+      const on = currentSong && String(currentSong.id) === String(s.id) ? ' on' : '';
+      return '<div class="bv-row' + on + '" data-i="' + i + '" data-id="' + s.id + '">' +
+        '<div class="idx">' + (i + 1) + '</div>' +
+        '<img src="' + esc(s._cover || buildCoverUrl((s.al && s.al.picUrl) || '', '80y80')) + '" alt="">' +
+        '<div class="meta"><div class="name">' + esc(s.name || '未知歌曲') + '</div><div class="ar">' + esc(ar) + '</div></div>' +
+        '</div>';
+    }).join('');
+  }
+
+  async function loadLiked() {
+    bvPushView({ kind: 'liked' });
+    V.view = 'liked'; navOn('liked'); show('bvList'); setTitle('我的喜欢', '');
+    const list = $('bvList');
+    if (!(currentCookie && currentUser && currentUser.uid)) { list.innerHTML = '<div class="bv-hint">登录后可查看</div>'; return; }
+    list.innerHTML = '<div class="bv-hint">加载中…</div>';
+    try {
+      const d = await requestAPI('/likelist', { uid: currentUser.uid });
+      const ids = (d && (d.ids || (d.data && d.data.ids))) || [];
+      if (!ids.length) { setTitle('我的喜欢', '0 首'); list.innerHTML = '<div class="bv-hint">还没有喜欢的歌曲</div>'; return; }
+      likedIds = new Set(ids.map(String));
+      const songs = await bvFetchDetails(ids);
+      renderSongList(songs, '我的喜欢');
+    } catch (e) { list.innerHTML = '<div class="bv-hint">加载失败：' + esc(e.message || e) + '</div>'; }
+  }
+
+  async function loadRecent() {
+    bvPushView({ kind: 'recent' });
+    V.view = 'recent'; navOn('recent'); show('bvList'); setTitle('最近播放', '');
+    const list = $('bvList');
+    list.innerHTML = '<div class="bv-hint">加载中…</div>';
+    const local = ncmRecentAsSongs();
+    let server = [];
+    if (currentCookie && currentUser && currentUser.uid) {
+      try {
+        const d = await requestAPI('/user/record', { uid: currentUser.uid, type: 1 });
+        const arr = (d && (d.allData || (d.data && d.data.allData) || d.data || [])) || [];
+        arr.forEach(function (it) {
+          const sg = it.song || it.data || it;
+          if (sg && sg.id) server.push(Object.assign({}, sg, { _cover: buildCoverUrl((sg.al && sg.al.picUrl) || '', '80y80') }));
+        });
+      } catch (e) {}
+    }
+    const seen = new Set(); const merged = [];
+    server.concat(local).forEach(function (x) { const k = String(x.id); if (!k || seen.has(k)) return; seen.add(k); merged.push(x); });
+    if (!merged.length) { setTitle('最近播放', '0 首'); list.innerHTML = '<div class="bv-hint">播放几首歌后这里会有记录</div>'; return; }
+    renderSongList(merged, '最近播放', merged.length + ' 首');
+  }
+
+  /* ---------- 2.6 歌单视图（含"歌单内搜歌"） ---------- */
+  let PS = { id: '', name: '', songs: [], kw: '' };
+  function renderPlaylistView() {
+    V.view = 'playlist'; navOn('subscribed'); show('bvList');
+    setTitle(PS.name || '歌单', (PS.songs.length ? PS.songs.length + ' 首' : ''));
+    const list = $('bvList');
+    const kw = PS.kw.trim().toLowerCase();
+    const shown = kw ? PS.songs.filter(function (s) {
+      const ar = (s.ar || s.artists || []).map(function (a) { return a.name; }).join(' ');
+      return (String(s.name || '') + ' ' + ar).toLowerCase().indexOf(kw) >= 0;
+    }) : PS.songs;
+    list.innerHTML =
+      '<div class="ps-search"><input id="bvPSearch" type="text" placeholder="歌单内搜歌" value="' + esc(PS.kw) + '"></div>' +
+      (shown.length ? shown.map(function (s, i) {
+        const ar = (s.ar || s.artists || []).map(function (a) { return a.name; }).filter(Boolean).join(' / ') || '未知歌手';
+        const idx = PS.songs.indexOf(s);
+        return '<div class="bv-row" data-ps="' + idx + '">' +
+          '<div class="idx">' + (i + 1) + '</div>' +
+          '<img src="' + esc(s._cover || buildCoverUrl((s.al && s.al.picUrl) || '', '80y80')) + '" alt="">' +
+          '<div class="meta"><div class="name">' + esc(s.name || '') + '</div><div class="ar">' + esc(ar) + '</div></div>' +
+          '</div>';
+      }).join('') : '<div class="bv-hint">没有匹配的歌曲</div>');
+    const inp = $('bvPSearch');
+    if (inp) {
+      inp.addEventListener('input', function () { PS.kw = inp.value; const pos = inp.selectionStart; renderPlaylistView(); const n = $('bvPSearch'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+    }
+  }
+  async function loadPlaylist(id, name) {
+    bvPushView({ kind: 'playlist', id: id, name: name });
+    PS = { id: String(id), name: name || '歌单', songs: [], kw: PS.kw };
+    show('bvList'); setTitle(name || '歌单', '加载中…');
+    const list = $('bvList'); list.innerHTML = '<div class="bv-hint">加载中…</div>';
+    try {
+      const d = await requestAPI('/playlist/detail', { id: id });
+      const pl = (d && (d.playlist || (d.data && d.data.playlist))) || {};
+      PS.name = pl.name || name || '歌单';
+      PS.songs = (pl.tracks || []).map(function (s) {
+        return Object.assign({}, s, { _cover: buildCoverUrl((s.al && s.al.picUrl) || '', '80y80') });
+      });
+      renderPlaylistView();
+    } catch (e) { list.innerHTML = '<div class="bv-hint">加载失败：' + esc(e.message || e) + '</div>'; }
+  }
+  /* 静默拉一次歌单，填满侧栏「歌单」区 */
+  let sideLoaded = false;
+  function loadSidePlaylists() {
+    if (sideLoaded || !(currentCookie && currentUser && currentUser.uid)) return;
+    sideLoaded = true;
+    requestAPI('/user/playlist', { uid: currentUser.uid, limit: 1000 }).then(function (d) {
+      const arr = (d && (d.playlist || (d.data && d.data.playlist))) || [];
+      if (arr.length) { V.playlists = arr; renderPlaylistSide(arr); }
+    }).catch(function () { sideLoaded = false; });
+  }
+
+  async function loadPlaylists(only) {
+    bvPushView({ kind: 'playlists', only: only });
+    V.view = only === 'created' ? 'created' : 'subscribed';
+    navOn(V.view);
+    if (!(currentCookie && currentUser && currentUser.uid)) {
+      show('bvList'); setTitle('歌单', ''); $('bvList').innerHTML = '<div class="bv-hint">登录后可同步你的歌单</div>'; return;
+    }
+    show('bvList'); setTitle(only === 'created' ? '创建的歌单' : '收藏的歌单', '加载中…');
+    try {
+      const d = await requestAPI('/user/playlist', { uid: currentUser.uid, limit: 1000 });
+      let arr = (d && (d.playlist || (d.data && d.data.playlist))) || [];
+      if (only === 'created') arr = arr.filter(function (p) { return !p.subscribed; });
+      else if (only === 'subscribed') arr = arr.filter(function (p) { return p.subscribed; });
+      V.playlists = arr;
+      renderPlaylistSide(arr);
+      if (arr.length) { loadPlaylist(arr[0].id, arr[0].name); }
+      else { setTitle('歌单', '0 个'); $('bvList').innerHTML = '<div class="bv-hint">还没有歌单</div>'; }
+    } catch (e) { $('bvList').innerHTML = '<div class="bv-hint">加载失败：' + esc(e.message || e) + '</div>'; }
+  }
+
+  /* ---------- 2.7 专辑页 ---------- */
+  async function loadAlbum(id, name) {
+    bvPushView({ kind: 'album', id: id, name: name });
+    V.view = 'album'; navOn('');
+    show('bvAlbum');
+    const box = $('bvAlbum');
+    setTitle(name || '专辑', '');
+    box.innerHTML = '<div class="bv-hint">加载中…</div>';
+    try {
+      const d = await requestAPI('/album', { id: id });
+      const al = (d && (d.album || (d.data && d.data.album))) || {};
+      const songs = ((d && d.songs) || (d && d.data && d.data.songs) || []).map(function (s) {
+        return bvNormSong(s);
+      });
+      V.album = al; V.songs = songs;
+      const artist = (al.artist && (al.artist.name || al.artist)) || (al.artists || []).map(function (a) { return a.name; }).join(' / ') || '未知歌手';
+      setTitle('', '');   // 专辑名只在页面内显示一次，顶部栏不再重复
+      const cover = buildCoverUrl(al.picUrl || '', '400y400');
+      box.innerHTML =
+        '<div class="alb-head">' +
+          '<div class="alb-cover-wrap"><img class="alb-cover" src="' + esc(cover) + '" alt=""><div class="alb-shine"></div></div>' +
+          '<div class="alb-meta">' +
+            '<div class="alb-name">' + esc(al.name || '未知专辑') + '</div>' +
+            '<div class="alb-artist">' + esc(artist) + '</div>' +
+            '<div class="alb-sub">' + esc((al.publishTime ? new Date(al.publishTime).getFullYear() + ' · ' : '') + songs.length + ' 首') + '</div>' +
+            '<div class="alb-actions"><button class="alb-play" type="button" id="bvAlbumPlay">播放全部</button></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="alb-tracks">' + songs.map(function (s, i) {
+          const du = s.duration || s.dt || 0;
+          const mm = Math.floor(du / 60000), ss = Math.floor((du % 60000) / 1000);
+          const on = currentSong && String(currentSong.id) === String(s.id) ? ' on' : '';
+          return '<div class="alb-tr' + on + '" data-at="' + i + '">' +
+            '<div class="no">' + (i + 1) + '</div>' +
+            '<div class="nm">' + esc(s.name || '') + '</div>' +
+            '<div class="du">' + (du ? mm + ':' + String(ss).padStart(2, '0') : '') + '</div>' +
+            '</div>';
+        }).join('') + '</div>';
+      // Apple 高清封面 + 动态预览
+      try {
+        const covEl = box.querySelector('.alb-cover');
+        if (covEl) wireAppleArt(al.name || name || '', artist, covEl);
+      } catch (e) { /* 忽略 */ }
+
+      const ap = $('bvAlbumPlay');
+      if (ap) ap.addEventListener('click', function () {
+        if (!songs.length) return;
+        playlist = songs.map(function (x) { return Object.assign({}, x); });
+        currentPlayIndex = 0;
+        const f = songs[0];
+        playSong({ id: f.id, name: f.name, artist: (f.ar || []).map(function (a) { return a.name; }).join(' / '), cover: f._cover });
+      });
+      box.querySelectorAll('.alb-tr').forEach(function (el) {
+        el.addEventListener('click', function () {
+          const i = parseInt(el.getAttribute('data-at'), 10);
+          if (!songs[i]) return;
+          playlist = songs.map(function (x) { return Object.assign({}, x); });
+          currentPlayIndex = i;
+          playSongAt(i);
+        });
+      });
+    } catch (e) {
+      box.innerHTML = '<div class="bv-hint">加载失败：' + esc(e.message || e) + '</div>';
+    }
+  }
+
+  /* ---------- 2.8 事件接线 ---------- */
+  function wire() {
+    const backBtn = $('bvBackBtn');
+    if (backBtn) backBtn.addEventListener('click', bvGoBack);
+    const nav = $('bvNav');
+    if (nav) nav.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-nav]');
+      if (!b) return;
+      const k = b.getAttribute('data-nav');
+      if (k === 'home') loadHome();
+      else if (k === 'liked') loadLiked();
+      else if (k === 'recent') loadRecent();
+      else if (k === 'subscribed') loadPlaylists('subscribed');
+      else if (k === 'created') loadPlaylists('created');
+      else if (k === 'settings') { navOn('settings'); showSettingsView(); }
+    });
+    document.addEventListener('click', function (e) {
+      const pl = e.target.closest && e.target.closest('[data-pl]');
+      if (pl && document.body.classList.contains('big-view')) { e.stopPropagation(); loadPlaylist(pl.getAttribute('data-pl'), pl.getAttribute('title') || ''); return; }
+      const ps = e.target.closest && e.target.closest('[data-ps]');
+      if (ps) {
+        e.stopPropagation();
+        const i = parseInt(ps.getAttribute('data-ps'), 10);
+        if (PS.songs[i]) {
+          playlist = PS.songs.map(function (x) { return Object.assign({}, x); });
+          currentPlayIndex = i;
+          playSongAt(i);
+        }
+        return;
+      }
+      const lo = e.target.closest && e.target.closest('[data-logout]');
+      if (lo) { const b = $('logoutBtn'); if (b) b.click(); setTimeout(renderUser, 200); return; }
+    }, true);
+    // 主页歌曲 / 专辑卡片
+    document.addEventListener('click', function (e) {
+      if (!document.body.classList.contains('big-view')) return;
+      const song = e.target.closest && e.target.closest('#bvHome .bv-song[data-hs]');
+      if (song) e.stopPropagation();
+      if (song) {
+        const i = parseInt(song.getAttribute('data-hs'), 10);
+        const n = V.homeSongs[i];
+        if (!n) return;
+        playlist = V.homeSongs.map(function (x) { return Object.assign({}, x); });
+        currentPlayIndex = i;
+        const ar = (n.ar || []).map(function (a) { return a.name; }).join(' / ') || '未知歌手';
+        playSong({ id: n.id, name: n.name, artist: ar, cover: n._cover });
+        return;
+      }
+      const alb = e.target.closest && e.target.closest('#bvHome [data-album]');
+      if (alb && alb.getAttribute('data-album')) { e.stopPropagation(); loadAlbum(alb.getAttribute('data-album'), ''); return; }
+    }, true);
+    const si = $('bvSearchInput'), sb = $('bvSearchBtn');
+    const runSearch = function (kw, typeKey) {
+      if (!kw) return;
+      V.lastKw = kw;
+      if (typeKey) V.searchType = typeKey;
+      bvPushView({ kind: 'search', kw: kw, type: V.searchType });
+      if (!V.searchType) V.searchType = 'song';
+      show('bvList');
+      const t = searchTypeOf(V.searchType);
+      setTitle('搜索：' + kw, t.label + ' · 搜索中…');
+      const list = $('bvList'); list.innerHTML = '<div class="bv-hint">搜索中…</div>';
+      requestAPI('/cloudsearch', { keywords: kw, type: t.type, limit: 60 }).then(function (d) {
+        const res = (d && (d.result || {})) || {};
+        if (V.searchType === 'song') {
+          V.searchRows = (res.songs || []).map(function (sx) {
+            return Object.assign({}, sx, { _cover: buildCoverUrl((sx.al && sx.al.picUrl) || '', '80y80') });
+          });
+        } else if (V.searchType === 'album') {
+          V.searchRows = (res.albums || []).map(function (a) { return a; });
+        } else {
+          V.searchRows = (res.playlists || []).map(function (p) { return p; });
+        }
+        renderSearchView(kw);
+      }).catch(function (e) { list.innerHTML = '<div class="bv-hint">搜索失败：' + esc(e.message || e) + '</div>'; });
+    };
+    const doSearch = function () {
+      const kw = (si && si.value || '').trim();
+      if (!kw) return;
+      runSearch(kw);
+    };
+    if (sb) sb.addEventListener('click', doSearch);
+    if (si) si.addEventListener('keydown', function (e) { if (e.key === 'Enter') doSearch(); });
+    // 搜索筛选 + 专辑/歌单结果
+    document.addEventListener('click', function (e) {
+      const tab = e.target.closest && e.target.closest('[data-searchtype]');
+      if (tab) {
+        V.searchRows = [];
+        V.searchType = tab.getAttribute('data-searchtype');
+        runSearch(V.lastKw || '', V.searchType);
+        return;
+      }
+      const alb = e.target.closest && e.target.closest('#bvList [data-album-search]');
+      if (alb) { e.stopPropagation(); loadAlbum(alb.getAttribute('data-album-search'), ''); return; }
+      const pl = e.target.closest && e.target.closest('#bvList [data-pl-search]');
+      if (pl) { e.stopPropagation(); loadPlaylist(pl.getAttribute('data-pl-search'), ''); return; }
+    }, true);
+
+    // 列表行播放
+    document.addEventListener('click', function (e) {
+      const row = e.target.closest && e.target.closest('#bvList .bv-row[data-i]');
+      if (!row) return;
+      e.stopPropagation();
+      const i = parseInt(row.getAttribute('data-i'), 10);
+      if (!V.songs[i]) return;
+      playlist = V.songs.map(function (x) { return Object.assign({}, x); });
+      currentPlayIndex = i;
+      const s2 = V.songs[i];
+      const ar = (s2.ar || s2.artists || []).map(function (a) { return a.name; }).filter(Boolean).join(' / ') || '未知歌手';
+      playSong({ id: s2.id, name: s2.name, artist: ar, cover: s2._cover || '' });
+    }, true);
+  }
+
+  /* ---------- 2.8b Apple Music 高清封面 ---------- */
+  /* iTunes Search API 支持 JSONP（callback 参数），所以不需要后端代理，也不受 CORS 限制 */
+  function itunesJSONP(url) {
+    return new Promise(function (resolve) {
+      const cb = '__it_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+      const sc = document.createElement('script');
+      let done = false;
+      const finish = function (val) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (sc.parentNode) sc.parentNode.removeChild(sc);
+        resolve(val);
+      };
+      const timer = setTimeout(function () { finish(null); }, 8000);
+      window[cb] = function (data) { finish(data); };
+      sc.onerror = function () { finish(null); };
+      sc.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + cb;
+      document.head.appendChild(sc);
+    });
+  }
+
+  function normName(x) {
+    return String(x || '').toLowerCase()
+      .replace(/[\(（\[【].*?[\)）\]】]/g, '')
+      .replace(/[\s\-—_·.,，。:：'"'"]/g, '');
+  }
+
+  /* 用专辑名 + 歌手在 iTunes 里找到对应专辑，返回 3000x3000 封面地址 */
+  async function appleArtworkLookup(name, artist) {
+    const key = 'ncm_apple_art_' + normName(name) + '_' + normName(artist);
+    try {
+      const cached = localStorage.getItem(key);
+      if (cached) return JSON.parse(cached);
+    } catch (e) {}
+    const term = [name, (artist || '').split(' / ')[0]].filter(Boolean).join(' ');
+    if (!term) return null;
+    const url = 'https://itunes.apple.com/search?media=music&entity=album&limit=10&country=us&term=' + encodeURIComponent(term);
+    const data = await itunesJSONP(url);
+    if (!data || !data.results || !data.results.length) return null;
+    const want = normName(name);
+    let pick = data.results.find(function (r) { return normName(r.collectionName) === want; });
+    if (!pick) pick = data.results.find(function (r) { return normName(r.collectionName).indexOf(want) >= 0 || want.indexOf(normName(r.collectionName)) >= 0; });
+    if (!pick) pick = data.results[0];
+    if (!pick || !pick.artworkUrl100) return null;
+    const out = {
+      hires: pick.artworkUrl100.replace(/\/100x100bb\.(jpg|png)$/i, '/3000x3000bb.jpg'),
+      mid: pick.artworkUrl100.replace(/\/100x100bb\.(jpg|png)$/i, '/1000x1000bb.jpg'),
+      name: pick.collectionName || name,
+      artist: pick.artistName || artist,
+      collectionId: pick.collectionId || pick.collectionID || null
+    };
+    try { localStorage.setItem(key, JSON.stringify(out)); } catch (e) {}
+    return out;
+  }
+
+  /* 打开动态封面预览浮层 */
+  function openArtPreview(art, fallback) {
+    let box = $('artPreview');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'artPreview';
+      box.innerHTML =
+        '<div class="ap-card">' +
+          '<img class="ap-img" alt="">' +
+          '<div class="ap-shine"></div>' +
+          '<button class="ap-close" type="button" aria-label="关闭">×</button>' +
+          '<div class="ap-meta"><div class="ap-title"></div><div class="ap-sub"></div></div>' +
+        '</div>';
+      document.body.appendChild(box);
+      box.addEventListener('click', function (e) {
+        if (e.target === box || e.target.closest('.ap-close')) box.classList.remove('show');
+      });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') box.classList.remove('show'); });
+    }
+    const src = (art && (art.hires || art.mid)) || fallback || '';
+    const img = box.querySelector('.ap-img');
+    if (img) { img.src = src; }
+    const t = box.querySelector('.ap-title');
+    const sub = box.querySelector('.ap-sub');
+    if (t) t.textContent = (art && art.name) || (art && fallback ? '封面预览' : '封面预览');
+    if (sub) sub.textContent = (art && art.artist ? art.artist + ' · ' : '') + (src.indexOf('3000x3000') >= 0 ? 'Apple Music 高清封面' : '封面');
+    box.classList.add('show');
+  }
+
+  /* 专辑页挂载：查到 Apple 高清封面就地在封面框内播放"动态"效果；
+     查不到就保持默认封面（不加动画）。 */
+  /* 尝试用后端代理拿 Apple 动态封面视频（mp4）。
+     后端接口约定：GET {API_BASE}/apple_artwork?id=<collectionId>&sf=cn
+       → { code:200, data:{ animated:"https://...mp4", static:"https://...jpg" } }
+     拿不到（接口不存在 / 没有 mp4）就静默跳过，保持静态封面 + 模拟动画。 */
+  /* Apple 封面接口地址：
+     - 默认 = 当前 API_BASE（api-enhanced 同域名）
+     - 也可用 URL 参数 ?appleapi=https://xxx 或 localStorage.ncm_apple_api 覆盖
+       （这样换成独立云函数后，前端不用改代码） */
+  function appleArtApiBase() {
+    const norm = function (x) { return String(x || '').replace(/\/+$/, ''); };
+    try {
+      const q = new URLSearchParams(location.search).get('appleapi');
+      if (q) { localStorage.setItem('ncm_apple_api', norm(q)); return norm(q); }
+    } catch (e) {}
+    try {
+      const saved = localStorage.getItem('ncm_apple_api');
+      if (saved) return norm(saved);
+    } catch (e) {}
+    return norm(typeof API_BASE !== 'undefined' ? API_BASE : '');
+  }
+
+  /* 动态加载 hls.js（只在遇到 m3u8 且浏览器不原生支持时才加载） */
+  let __hlsLoading = null;
+  function loadHlsJs() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (__hlsLoading) return __hlsLoading;
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js',
+      'https://unpkg.com/hls.js@1.5.20/dist/hls.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js'
+    ];
+    __hlsLoading = new Promise(function (resolve) {
+      let i = 0;
+      const next = function () {
+        if (i >= urls.length) return resolve(null);
+        const sc = document.createElement('script');
+        sc.src = urls[i++];
+        sc.onload = function () { resolve(window.Hls || null); };
+        sc.onerror = function () { try { sc.remove(); } catch (e) {} next(); };
+        document.head.appendChild(sc);
+      };
+      next();
+      setTimeout(function () { resolve(window.Hls || null); }, 9000);
+    });
+    return __hlsLoading;
+  }
+
+  /* 把视频挂到封面框里 */
+  function mountVideo(wrap, coverEl, src) {
+    if (!wrap || wrap.querySelector('video.alb-video')) return;
+    const v = document.createElement('video');
+    v.className = 'alb-video';
+    v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('muted', '');
+    v.setAttribute('autoplay', '');
+    v.setAttribute('loop', '');
+    v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;';
+    wrap.appendChild(v);
+    wrap.classList.remove('anim');
+    wrap.classList.add('video-live');
+    if (coverEl) coverEl.style.opacity = '0';
+    const b = wrap.querySelector('.alb-badge');
+    if (b) b.textContent = 'Apple 动态封面';
+
+    const isHls = /\.m3u8(\?|$)/i.test(src);
+    const nativeHls = v.canPlayType('application/vnd.apple.mpegurl') || v.canPlayType('application/x-mpegURL');
+
+    if (isHls && !nativeHls) {
+      loadHlsJs().then(function (Hls) {
+        if (!Hls || !Hls.isSupported || !Hls.isSupported()) return;
+        try {
+          const hls = new Hls({ enableWorker: false, lowLatencyMode: false });
+          hls.loadSource(src);
+          hls.attachMedia(v);
+          hls.on(Hls.Events.ERROR, function (_e, data) {
+            if (data && data.fatal) { try { hls.destroy(); } catch (err) {} }
+          });
+          v.play && v.play().catch(function () {});
+        } catch (e) {}
+      });
+    } else {
+      v.src = src;
+      v.play && v.play().catch(function () {});
+    }
+  }
+
+  function tryAnimatedCover(collectionId, wrap, coverEl) {
+    if (!collectionId || !wrap) return;
+    const base = appleArtApiBase();
+
+    /* 依次尝试两种后端写法：
+       ① {base}/apple_artwork?id=...          （api-enhanced 模块方式）
+       ② {base}/api?apple_artwork=1&id=...     （挂到通用代理 /api 上）
+       哪个先返回可用的视频地址就用哪个。 */
+    const candidates = [
+      base + '/apple_artwork?id=' + encodeURIComponent(collectionId) + '&sf=auto',
+      base + '/api?apple_artwork=1&id=' + encodeURIComponent(collectionId) + '&sf=auto'
+    ];
+
+    const tryOne = function (idx) {
+      if (idx >= candidates.length) return;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 9000) : null;
+      const opts = ctrl ? { signal: ctrl.signal } : {};
+      fetch(candidates[idx] + '&timestamp=' + Date.now(), opts)
+        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+        .catch(function () { return null; })
+        .then(function (d) {
+          if (timer) clearTimeout(timer);
+          const data = (d && (d.data || d)) || {};
+          const media = data.animated || data.video || '';
+          if (!media || !/\.(mp4|m3u8)(\?|$)/i.test(media)) {
+            tryOne(idx + 1);          // 这个后端没给视频，试下一个
+            return;
+          }
+          mountVideo(wrap, coverEl, media);
+        });
+    };
+    tryOne(0);
+  }
+
+  function wireAppleArt(albumName, artist, coverEl) {
+    if (!coverEl) return;
+    const wrap = coverEl.closest ? coverEl.closest('.alb-cover-wrap') : coverEl.parentNode;
+    appleArtworkLookup(albumName, artist).then(function (a) {
+      if (!a) return;                          // 没找到：保持默认
+      if (a.mid) coverEl.src = a.mid;          // 换成 1000x1000 高清
+      if (wrap) {
+        wrap.classList.add('anim');
+        tryAnimatedCover(a.collectionId, wrap, coverEl);   // 有后端代理则可升级成真动态封面            // 在封面框内做缓慢缩放 + 扫光
+        let b = wrap.querySelector('.alb-badge');
+        if (!b) {
+          b = document.createElement('div');
+          b.className = 'alb-badge';
+          b.textContent = 'Apple 高清';
+          wrap.appendChild(b);
+        }
+      }
+    }).catch(function () { /* 忽略，保持默认封面 */ });
+  }
+
+  /* ---------- 2.9 对外接口（覆盖旧实现） ---------- */
+  if (!big.dataset.built) {
+    big.dataset.built = '1'; build(); renderUser(); wire();
+    positionBlurStrips();
+    window.addEventListener('resize', function () { positionBlurStrips(); });
+  }
+
+  // 覆盖旧的入口，避免旧 home 逻辑再渲染
+  bvInit = function () {
+    if (!big.dataset.built) {
+      big.dataset.built = '1'; build(); renderUser(); wire();
+      positionBlurStrips();
+      window.addEventListener('resize', function () { positionBlurStrips(); });
+    }
+    setTimeout(positionBlurStrips, 60);
+    if (!V.homeLoaded) loadHome();
+    bvSyncNow();
+  };
+  bvOnNav = function (kind) {
+    if (kind === 'settings') { showSettingsView(); return; }
+    if (kind === 'home') loadHome();
+    else if (kind === 'liked') loadLiked();
+    else if (kind === 'recent') loadRecent();
+    else if (kind === 'subscribed' || kind === 'created') loadPlaylists();
+    else if (kind === 'settings') { if (typeof bvShowSettings === 'function') bvShowSettings(); }
+  };
+  bvRenderUser = renderUser;
+  bvUnlocked = true;
+})();
+
 /* ==================== 3D 光盘选歌（独立白底页面） ==================== */
 const DV = {
   items: [], index: 0, open: false, picked: [], groups: [],
