@@ -8456,6 +8456,7 @@ $('ui').addEventListener('change', () => {
     if (window.Hls) return Promise.resolve(window.Hls);
     if (__hlsLoading) return __hlsLoading;
     const urls = [
+      new URL('hls.min.js', location.href).href,
       'https://cdn.bootcdn.net/ajax/libs/hls.js/1.5.20/hls.min.js',
       'https://cdn.staticfile.org/hls.js/1.5.20/hls.min.js',
       'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js',
