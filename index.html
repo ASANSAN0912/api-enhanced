@@ -274,7 +274,6 @@
   .modal-btn.primary{background:#2f6fe0;}
   .modal-btn.primary:hover{background:#3d7ce8;}
 
-
   /* ==================== PV 歌词画面（JIZURA 渲染桥 pv-live.html） ==================== */
   #pvLayer{
     position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden;
@@ -781,8 +780,9 @@
     #ui{width:270px}
   }
 
+  
 
-  /* ==================== 3D 光盘选歌（独立白底页面） ==================== */
+/* ==================== 3D 光盘选歌（独立白底页面） ==================== */
   /* 顶部居中的 3D 选歌入口：纯下拉箭头，无背景 */
   #discBtnTop{position:fixed;left:50%;top:12px;transform:translateX(-50%);
     z-index:12;width:46px;height:34px;padding:0;border:0;background:none;
@@ -898,7 +898,6 @@
     box-shadow:inset 0 0 0 2px rgba(28,46,82,.30), 0 1px 3px rgba(28,46,82,.28)}
   .dv-slot.active .disc>.face{outline:2px solid rgba(79,155,255,.55);outline-offset:3px}
 
-
   /* 专辑盒（六面体）：正面封面，其余面用封面主色 */
   .case{position:absolute;inset:0;transform-style:preserve-3d}
   .case .f{position:absolute;left:0;top:0;width:100%;height:100%;
@@ -914,7 +913,6 @@
     max-height:94%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     text-shadow:0 1px 3px rgba(0,0,0,.45)}
   .dv-slot.active .case .front{outline:2px solid rgba(79,155,255,.55);outline-offset:2px}
-
 
   /* ---------- 形态切换动画：消失 → 停顿 → 出现 ---------- */
   .dv-slot.leaving{pointer-events:none!important}
@@ -1020,7 +1018,6 @@
   .dv-picked .pi .d{color:#a3b1c6;margin-right:5px}
   @keyframes pIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 
-
   @media (max-width:1000px){
     .dv-panel{flex:0 0 340px}
     .dv-slot{width:260px;height:260px;margin:-130px 0 0 -130px}
@@ -1037,7 +1034,6 @@
   }
   /* 感应层本身不拦截点击（只用于 hover） */
   #bbSensor{ pointer-events:auto; }
-
 
   /* ==================== 底部小把手：点击切换控制栏 ====================
      不依赖 hover（窗口底边有系统缩放热区，hover 会丢），点击即可切换 */
@@ -2078,7 +2074,6 @@
          color:#ffb454;background:rgba(255,180,84,.1);border:1px solid rgba(255,180,84,.35);
          border-radius:8px;padding:8px 10px;"></div>
 
-
     <div class="modal-actions">
       <button class="modal-btn" id="guestLoginBtn">游客登录</button>
       <button class="modal-btn" id="closeLoginBtn">关闭</button>
@@ -2292,7 +2287,6 @@
       </details>
     </div>
   </details>
-
 
   <details class="sec">
     <summary>PV 画面</summary>
@@ -2562,9 +2556,6 @@
     <input type="checkbox" id="lyricToggle" checked hidden>
     </div>
   </div>
-
-
-
 
 </div>
 
@@ -3950,8 +3941,6 @@ const barLyricBtn = $('bbLyricBtn');
 const prevBtn = $('prevBtn'), nextBtn = $('nextBtn'), modeBtn = $('modeBtn');
 const rootStyle = document.documentElement.style;
 
-
-
 /* ==================== 第三方版权与 MIT 许可证 ==================== */
 const LICENSES = {
   jizura: {
@@ -4046,9 +4035,6 @@ function hideLicense() {
     if (e.key === 'Escape') hideLicense();
   });
 })();
-
-
-
 
 /* ==================== 微信内置浏览器提示 ====================
    微信内打开 github.io 这类未备案域名，经常被拦成"已停止访问"，
@@ -5609,6 +5595,7 @@ function smoothBgSwitch() {
 
 async function playSong(song) {
   currentSong = song; triedFallback = false;
+  try { saveResumeState(); } catch (e) {}
   ncmRecentPush({ id: song.id, name: song.name, artist: song.artist, cover: song.cover });
   fadeSwapText(nowName, song.name || '未知歌曲', nowArtist, song.artist || '未知歌手');
   setPlayerStatus('加载中…'); renderLyrics([]);
@@ -6738,8 +6725,6 @@ function renderLyricPreview() {
     }
   };
 
-
-
   box.querySelectorAll('.lp-line').forEach(el => el.remove());
   box.appendChild(makeLine('时光就这样慢慢老去', 'lp-past', fsPast, false));
   box.appendChild(makeLine('风吹过夏日的街道', 'lp-active', fsActive, true));
@@ -6861,7 +6846,6 @@ async function bvLoadLiked() {
     bvHint('加载失败：' + bvEsc(e.message || e));
   }
 }
-
 
 /* ==================== 本地播放历史（后端 /user/record 不可用时的保底） ==================== */
 const RECENT_KEY = 'ncm_recent_v1';
@@ -7708,6 +7692,8 @@ $('ui').addEventListener('change', () => {
 
   /* 视图历史（用于返回上一层） */
   function bvPushView(entry) {
+    /* 从"返回上一层"触发时，只更新当前视图，不再压栈（否则返回会失效） */
+    if (V.restoring) { V.currentView = entry; bvSyncBackBtn(); return; }
     V.history = V.history || [];
     const cur = V.currentView || null;
     if (cur) V.history.push(cur);
@@ -7724,14 +7710,19 @@ $('ui').addEventListener('change', () => {
     const prev = V.history.pop();
     V.currentView = prev;
     bvSyncBackBtn();
-    if (prev.kind === 'home') loadHome();
-    else if (prev.kind === 'liked') loadLiked();
-    else if (prev.kind === 'recent') loadRecent();
-    else if (prev.kind === 'playlists') loadPlaylists(prev.only);
-    else if (prev.kind === 'playlist') loadPlaylist(prev.id, prev.name);
-    else if (prev.kind === 'album') loadAlbum(prev.id, prev.name);
-    else if (prev.kind === 'search') runSearch(prev.kw, prev.type);
-    else if (prev.kind === 'settings') showSettingsView();
+    V.restoring = true;
+    try {
+      if (prev.kind === 'home') loadHome();
+      else if (prev.kind === 'liked') loadLiked();
+      else if (prev.kind === 'recent') loadRecent();
+      else if (prev.kind === 'playlists') loadPlaylists(prev.only);
+      else if (prev.kind === 'playlist') loadPlaylist(prev.id, prev.name);
+      else if (prev.kind === 'album') loadAlbum(prev.id, prev.name);
+      else if (prev.kind === 'search') runSearch(prev.kw, prev.type);
+      else if (prev.kind === 'settings') showSettingsView();
+    } finally {
+      V.restoring = false;
+    }
   }
 
   function showSettingsView() {
@@ -8764,6 +8755,69 @@ $('ui').addEventListener('change', () => {
   window.bvUnlocked = true;
 })();
 
+/* ==================== 恢复上次播放（EXE 启动续播） ==================== */
+const RESUME_KEY = 'ncm_resume_v1';
+let resumeSeekTo = 0;
+
+function saveResumeState() {
+  try {
+    if (!currentSong || !playlist || !playlist.length) return;
+    const songs = playlist.slice(0, 500).map(function (x) {
+      return {
+        id: x.id,
+        name: x.name || '',
+        artist: (x.ar || x.artists || []).map(function (a) { return a.name; }).filter(Boolean).join(' / '),
+        cover: x._cover || buildCoverUrl((x.al && x.al.picUrl) || '')
+      };
+    });
+    const payload = {
+      index: currentPlayIndex,
+      time: isFinite(audio.currentTime) ? audio.currentTime : 0,
+      mode: playMode,
+      songs: songs,
+      at: Date.now()
+    };
+    localStorage.setItem(RESUME_KEY, JSON.stringify(payload));
+  } catch (e) { /* 忽略 */ }
+}
+
+function restoreResumeState() {
+  /* 只在桌面端（EXE）自动续播；网页端保持原行为 */
+  if (!window.ncmDesktop) return;
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null'); } catch (e) { st = null; }
+  if (!st || !st.songs || !st.songs.length) return;
+  try {
+    playlist = st.songs.map(function (x) {
+      return { id: x.id, name: x.name, artist: x.artist, _cover: x.cover, ar: [{ name: x.artist || '未知歌手' }] };
+    });
+    currentPlayIndex = Math.max(0, Math.min(Number(st.index) || 0, playlist.length - 1));
+    if (st.mode && MODE_ORDER.indexOf(st.mode) >= 0) {
+      playMode = st.mode;
+      try { applyModeIcon(); } catch (e) {}
+    }
+    resumeSeekTo = Number(st.time) || 0;
+    playSongAt(currentPlayIndex);
+    setPlayerStatus('已恢复上次播放');
+  } catch (e) { console.warn('恢复上次播放失败', e); }
+}
+
+/* 恢复时的进度跳转 */
+audio.addEventListener('loadedmetadata', function () {
+  if (resumeSeekTo > 1) {
+    try { audio.currentTime = resumeSeekTo; } catch (e) {}
+  }
+  resumeSeekTo = 0;
+});
+
+/* 定时保存进度 + 关闭前保存 */
+setInterval(saveResumeState, 5000);
+window.addEventListener('beforeunload', saveResumeState);
+audio.addEventListener('pause', saveResumeState);
+
+/* 启动后恢复（等播放器初始化完成） */
+setTimeout(restoreResumeState, 1200);
+
 /* ==================== 3D 光盘选歌（独立白底页面） ==================== */
 const DV = {
   items: [], index: 0, open: false, picked: [], groups: [],
@@ -8838,7 +8892,6 @@ Object.assign(DV_CFG, {
 });
 
 let DV_LIST = true;     // 歌单面板是否展开
-
 
 /* ==================== 自适应缩放 ====================
    固定基准 + 只缩不放：
@@ -8964,8 +9017,6 @@ function dvSetList(open) {
   dvSyncSongHighlight();
 }
   if (typeof window.dvWallRelay === 'function') window.dvWallRelay();
-
-
 
 /* 排布：半圆环弧线 + 上下独立三轴旋转 + Z 纵深 */
 function dvPlacement(d) {
@@ -9190,7 +9241,6 @@ function dvMakeNode(idx) {
 /* 切换显示形态 */
 let DV_SWITCH_ANIM = false;
 
-
 /* 把切换动画参数写到 CSS 变量上 */
 function dvSyncAnimVars() {
   const v = $('discView');
@@ -9239,7 +9289,6 @@ function dvSetMode(mode) {
   const b = $('dvModeBtn');
   if (b) b.textContent = DV_MODE === 'case' ? '切换成光盘' : '切换成专辑盒';
 }
-
 
 /* 槽位尺寸：光盘和专辑盒都必须调用，否则容器与被缩放的面尺寸不一致 */
 function dvSizeSlot(el, c) {
@@ -9438,7 +9487,6 @@ function dvRenderGroups() {
   }).join('');
   dvSyncSongHighlight();
 }
-
 
 /* 歌单收起时舞台下方的专辑 / 曲目 / 歌手 */
 function dvSyncInfo() {
@@ -9967,7 +10015,6 @@ function dvFocusAlbum(id) {
   dvLoadAlbumSongs(id, row);
   row.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
-
 
 function dvCloseWall() {
   const wrap = $('dvWall');
