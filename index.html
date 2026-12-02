@@ -7718,7 +7718,7 @@ $('ui').addEventListener('change', () => {
       else if (prev.kind === 'playlists') loadPlaylists(prev.only);
       else if (prev.kind === 'playlist') loadPlaylist(prev.id, prev.name);
       else if (prev.kind === 'album') loadAlbum(prev.id, prev.name);
-      else if (prev.kind === 'search') runSearch(prev.kw, prev.type);
+      else if (prev.kind === 'search') { if (typeof bvRunSearch === 'function') bvRunSearch(prev.kw, prev.type); }
       else if (prev.kind === 'settings') showSettingsView();
     } finally {
       V.restoring = false;
@@ -7879,6 +7879,8 @@ $('ui').addEventListener('change', () => {
   function searchTypeOf(key) {
     return SEARCH_TYPES.find(function (x) { return x.key === key; }) || SEARCH_TYPES[0];
   }
+  let bvRunSearch = null;   /* wire() 里赋值为 runSearch，供结果页输入框使用 */
+
   function renderSearchView(kw) {
     const list = $('bvList');
     if (!list) return;
@@ -7925,7 +7927,12 @@ $('ui').addEventListener('change', () => {
     const inp = $('bvPSearchKw');
     if (inp) {
       inp.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { V.lastKw = inp.value.trim(); runSearch(V.lastKw); }
+        if (e.key === 'Enter') {
+          const kw2 = inp.value.trim();
+          if (!kw2) return;
+          V.lastKw = kw2;
+          if (typeof bvRunSearch === 'function') bvRunSearch(kw2);
+        }
       });
     }
   }
@@ -8277,6 +8284,27 @@ $('ui').addEventListener('change', () => {
   /* ---------- 2.8 事件接线 ---------- */
   function wire() {
     bvBindFooter();
+    /* v2 重建 DOM 丢了旧的事件代理：这里重新代理登录/退出按钮 */
+    const rootEl = $('bigView');
+    if (rootEl && !rootEl.dataset.actBound) {
+      rootEl.dataset.actBound = '1';
+      rootEl.addEventListener('click', function (e) {
+        const act = e.target && e.target.closest ? e.target.closest('[data-act], [data-logout]') : null;
+        if (!act) return;
+        const kind = act.getAttribute('data-act');
+        const isLogout = kind === 'logout' || act.hasAttribute('data-logout');
+        if (kind === 'login') {
+          e.preventDefault(); e.stopPropagation();
+          if (typeof openLoginModal === 'function') openLoginModal();
+          return;
+        }
+        if (isLogout) {
+          e.preventDefault(); e.stopPropagation();
+          const btn = $('logoutBtn');
+          if (btn) btn.click();
+        }
+      }, true);
+    }
     const backBtn = $('bvBackBtn');
     if (backBtn) backBtn.addEventListener('click', bvGoBack);
     const nav = $('bvNav');
@@ -8351,6 +8379,8 @@ $('ui').addEventListener('change', () => {
         renderSearchView(kw);
       }).catch(function (e) { list.innerHTML = '<div class="bv-hint">搜索失败：' + esc(e.message || e) + '</div>'; });
     };
+    bvRunSearch = runSearch;
+
     const doSearch = function () {
       const kw = (si && si.value || '').trim();
       if (!kw) return;
