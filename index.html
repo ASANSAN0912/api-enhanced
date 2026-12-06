@@ -2407,6 +2407,215 @@ body.bv-disc-embedded #discView{
   @media (min-width:1680px){ #alView .al-line{ font-size:50px !important; line-height:1.2 !important; } }
   @media (min-width:2000px){ #alView .al-line{ font-size:72px !important; line-height:1.1947644444 !important; } }
   #alView .al-line .trans{ margin-top:.2em !important; }
+
+  /* ===== Apple 歌词页模式：与播放器同层级，不覆盖功能性 UI 而是替换 ===== */
+  body.al-on #player,
+  body.al-on #bottomBar,
+  body.al-on #bbHandle,
+  body.al-on #bbSensor,
+  body.al-on #ui,
+  body.al-on #bigView,
+  body.al-on #bvRestoreBtn,
+  body.al-on #discBtnTop,
+  body.al-on #discView,
+  body.al-on #playerRestoreBtn,
+  body.al-on #restoreBtn,
+  body.al-on #pvLayer,
+  body.al-on #lyricLayer,
+  body.al-on #wxTip,
+  body.al-on #artPreview{
+    display:none !important;
+    pointer-events:none !important;
+  }
+  /* 雨幕画布也隐藏：Apple 页自带封面模糊背景 */
+  body.al-on #c{ visibility:hidden !important; }
+  /* 页面层级与播放器一致（低于弹窗，高于普通内容） */
+  #alView{ z-index:40 !important; }
+
+  /* ===== Apple 歌词风格（作用于雨幕歌词层，不另开页面） ===== */
+  body.al-layer .lyric-line{
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif !important;
+    font-weight:700 !important;
+    letter-spacing:-.012em !important;
+    text-shadow:none !important;
+    filter:none !important;
+    opacity:1 !important;
+    color:rgba(255,255,255,.40) !important;
+    min-height:0 !important;
+    padding:0 0 34px 0 !important;
+    transform:none !important;
+  }
+  body.al-layer .lyric-line.past{ color:rgba(255,255,255,.22) !important; opacity:1 !important; }
+  body.al-layer .lyric-line.active{
+    color:#ffffffeb !important;
+    font-weight:700 !important;
+    transform:scale(1.05) !important;
+    transform-origin:center center !important;
+    text-shadow:0 2px 14px rgba(0,0,0,.30) !important;
+    filter:none !important;
+  }
+  body.al-layer .lyric-line.active .lyric-char{ color:rgba(255,255,255,.46) !important; text-shadow:none !important; }
+  body.al-layer .lyric-line.active .lyric-char.sung,
+  body.al-layer .lyric-line.active .lyric-char.singing{ color:#ffffff !important; text-shadow:none !important; }
+  body.al-layer .lyric-line .lyric-translation{
+    font-size:.52em !important; font-weight:400 !important;
+    color:rgba(255,255,255,.40) !important; margin-top:.2em !important; letter-spacing:0 !important;
+  }
+  body.al-layer .lyric-line.active .lyric-translation{ color:rgba(255,255,255,.58) !important; }
+  /* 暂停时保持同样静态 */
+  body.al-layer.paused .lyric-line.active{ filter:none !important; }
+
+  /* ===== Apple 布局页（雨幕背景 + 隐藏播放器 UI） ===== */
+  body.al-on #c{ visibility:visible !important; }
+  body.al-on #alBg{ display:none !important; }
+  #alView{ background:transparent !important; }
+  body.al-on #artPreview{ display:none !important; }
+  body.al-on #bottomBar{ display:none !important; }
+  #alModeBtn.on{ background:rgba(255,255,255,.18) !important; }
+  /* 歌词栏宽度：Apple 页出现时不再隐藏歌词层本身（页面自带歌词） */
+  body.al-on #lyricLayer{ visibility:hidden !important; }
+
+  /* ===== 底部控制栏平铺 + Apple 布局开关 ===== */
+  #bottomBar{ align-items:stretch !important; }
+  #bbPanel{
+    width:100% !important; max-width:none !important;
+    margin:0 !important; border-radius:0 !important;
+    padding:9px clamp(12px, 2vw, 34px) 8px !important;
+    border:0 !important; border-top:1px solid rgba(255,255,255,.10) !important;
+  }
+  #bbPanel .bb-row{ gap:clamp(8px, 1.2vw, 16px) !important; }
+  #bbPanel #bbProgress{ max-width:none !important; }
+  #bbPanel .song-time{ margin-left:2px; }
+  /* 右下角 Apple 布局开关 */
+  #alLayoutToggle{
+    position:fixed; right:16px; bottom:18px; z-index:60;
+    display:flex; align-items:center; gap:8px;
+    padding:6px 10px 6px 12px; border-radius:999px;
+    background:rgba(14,18,26,.55); border:1px solid rgba(255,255,255,.14);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    color:#dfe7f5; font-size:12px; user-select:none; cursor:pointer;
+    transition:background .2s ease, opacity .2s ease;
+  }
+  #alLayoutToggle:hover{ background:rgba(20,26,38,.72); }
+  #alLayoutToggle .al-lbl{ letter-spacing:.2px; }
+  .al-ts{ position:relative; display:inline-flex; width:34px; height:18px; flex:0 0 auto; }
+  .al-ts input{ position:absolute; inset:0; opacity:0; margin:0; cursor:pointer; z-index:2; }
+  .al-ts i{ position:absolute; inset:0; border-radius:999px; background:rgba(255,255,255,.22);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); transition:background .2s ease; }
+  .al-ts i::after{ content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%;
+    background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.35); transition:transform .2s ease; }
+  .al-ts input:checked + i{ background:#2f7cf6; }
+  .al-ts input:checked + i::after{ transform:translateX(16px); }
+  /* Apple 布局模式下开关仍然可用 */
+  body.al-on #alLayoutToggle{ display:flex !important; opacity:1 !important; }
+
+  /* 右下角开关与底栏对齐（给右侧留出空间，避免重叠控制按钮） */
+  #bbPanel{
+    padding-right:clamp(128px, 13vw, 200px) !important;
+  }
+  #alLayoutToggle{
+    right:14px !important;
+    bottom:12px !important;
+    z-index:60 !important;
+  }
+  /* 平铺后让歌名区域有最小宽度，进度条吃掉中间空间 */
+  #bbPanel .bb-song{ min-width:clamp(140px, 16vw, 240px); }
+  #bbPanel .bb-row{ flex-wrap:nowrap; }
+  .song-time{ white-space:nowrap; }
+
+  /* ===== 底栏常驻 + 透明 + 翻译开关 ===== */
+  #bbPanel{
+    display:flex !important;
+    opacity:1 !important; transform:none !important; pointer-events:auto !important;
+    background:transparent !important;
+    backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+    border:0 !important; box-shadow:none !important;
+  }
+  /* 常驻后不再需要底部感应手柄 */
+  #bbHandle{ display:none !important; }
+  #bottomBar.hidden #bbPanel{ display:flex !important; }
+  /* 翻译开关按钮 */
+  #alTransBtn{
+    padding:3px 8px; border-radius:999px; cursor:pointer;
+    border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.10);
+    color:#dfe7f5; font-size:11px; line-height:1.4; font-family:inherit;
+    transition:background .18s ease, color .18s ease;
+  }
+  #alTransBtn:hover{ background:rgba(255,255,255,.20); }
+  #alTransBtn.on{ background:#2f7cf6; border-color:#2f7cf6; color:#fff; }
+  /* 关闭翻译时，普通歌词层与 Apple 布局页都不显示翻译 */
+  body.hide-translation #alView .al-line .trans{ display:none !important; }
+
+  /* 透明底栏可读性：浅色文字 + 轻阴影 */
+  #bbPanel .bb-row, #bbPanel .bb-row *{
+    color:#e9f0fb !important;
+    text-shadow:0 1px 3px rgba(0,0,0,.38);
+  }
+  #bbPanel .bar-btn{
+    background:rgba(255,255,255,.10) !important;
+    border:1px solid rgba(255,255,255,.14) !important;
+  }
+  #bbPanel .bar-btn:hover{ background:rgba(255,255,255,.22) !important; }
+  #bbProgress{
+    background:rgba(255,255,255,.18) !important;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.16) !important;
+  }
+  #bbProgress .song-progress-fill{
+    background:rgba(255,255,255,.86) !important;
+    box-shadow:none !important;
+  }
+  #bbPanel .song-time{ opacity:.85; }
+
+  /* ===== 大视口铺满全屏 ===== */
+  html, body{ overflow:hidden !important; }
+  html:has(body.big-view), body.big-view{ overflow:hidden !important; }
+  #bigView{
+    width:auto !important; height:auto !important;
+    max-width:none !important; max-height:none !important;
+    left:0 !important; top:0 !important; right:0 !important; bottom:0 !important;
+    border-radius:0 !important; border:0 !important; box-shadow:none !important;
+  }
+  #bigView.show{
+    transform:none !important;
+    opacity:1 !important; pointer-events:auto !important;
+  }
+  #bigView.minimized{
+    transform:translateY(-14px) !important;
+    opacity:0 !important; pointer-events:none !important;
+  }
+  /* Apple 布局页的下拉箭头（替代原来的 ×） */
+  #alBigBtn{
+    position:absolute; left:50%; top:12px; transform:translateX(-50%);
+    z-index:5; width:46px; height:34px; padding:0; border:0; background:none;
+    color:rgba(255,255,255,.66); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    filter:drop-shadow(0 1px 4px rgba(0,0,0,.45));
+    transition:color .18s ease, transform .18s ease;
+  }
+  #alBigBtn:hover{ color:#fff; transform:translateX(-50%) translateY(2px); }
+  #alBigBtn:active{ transform:translateX(-50%) translateY(3px) scale(.93); }
+
+  /* ===== 移除右上角展开大视口按钮（改由顶部下拉箭头负责） ===== */
+  #bvRestoreBtn{ display:none !important; }
+
+  /* ===== Apple 布局时彻底隐藏底栏（覆盖常驻显示的 !important） ===== */
+  body.al-on #bottomBar,
+  body.al-on #bottomBar #bbPanel{
+    display:none !important;
+    visibility:hidden !important;
+  }
+
+  /* ===== 开关悬浮到控制栏上方（避免与底栏按钮重叠） ===== */
+  #bbPanel{
+    padding-right:clamp(12px, 2vw, 34px) !important;
+  }
+  #alLayoutToggle{
+    right:14px !important;
+    bottom:72px !important;
+  }
+  @media (max-height:560px){
+    #alLayoutToggle{ bottom:68px !important; }
+  }
 </style>
 
 </head>
@@ -2898,7 +3107,6 @@ body.bv-disc-embedded #discView{
 </div>
 
 <div id="bbSensor"></div>
-<div id="bbHandle" title="显示 / 隐藏控制栏" aria-label="显示或隐藏控制栏"></div>
 <div id="bottomBar">
   <!-- 鼠标靠近底部才浮出：歌名/歌手 + 喜欢 + 音量 + 歌词 + 播放控制 + 时间 -->
   <div id="bbPanel">
@@ -6785,7 +6993,9 @@ function alBuild() {
   v.id = 'alView';
   v.innerHTML = [
     '<div id="alBg"><img alt=""></div>',
-    '<button id="alClose" type="button" aria-label="关闭歌词">&times;</button>',
+    '<button id="alBigBtn" type="button" aria-label="调出大视口" title="调出大视口">' +
+      '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
+    '</button>',
     '<div id="alInner">',
       '<div id="alLeft">',
         '<img id="alCover" alt="">',
@@ -6806,7 +7016,7 @@ function alBuild() {
   ].join('');
   document.body.appendChild(v);
 
-  v.querySelector('#alClose').addEventListener('click', function () { try { setAppleLyric(false); } catch (e) { alClose(); } });
+  /* × 按钮已移除，改为顶部下拉箭头 #alBigBtn（在 alOpen 里绑定） */
   v.querySelector('#alPlay').addEventListener('click', function () {
     if (!currentSong) return;
     if (audio.paused) audio.play().catch(function () {}); else audio.pause();
@@ -6925,6 +7135,23 @@ function alOpen() {
   alBuild();
   const v = alEl('alView');
   if (!v) return;
+  const bigBtn = alEl('alBigBtn');
+  if (bigBtn && !bigBtn.__wired) {
+    bigBtn.__wired = true;
+    bigBtn.addEventListener('click', function () {
+      try { setAppleLyric(false); } catch (e) {}
+      try {
+        /* 先清掉大视口的最小化状态，确保调出的是完整大视口 */
+        const bv = document.getElementById('bigView');
+        if (bv) bv.classList.remove('minimized');
+        const rb = document.getElementById('bvRestoreBtn');
+        if (rb) rb.classList.remove('visible');
+        setViewMode('big');
+        if (typeof clampBigView === 'function') setTimeout(clampBigView, 60);
+        if (typeof bvRestore === 'function') setTimeout(bvRestore, 10);
+      } catch (e) {}
+    });
+  }
   v.classList.add('show');
   alRenderLyrics();
   alSync();
@@ -6936,6 +7163,11 @@ function alClose() {
   if (v) v.classList.remove('show');
   if (__alTimer) { clearInterval(__alTimer); __alTimer = null; }
   document.body.classList.remove('al-on');
+  try {
+    localStorage.setItem('ncm_apple_lyric', '0');
+    const cb = document.getElementById('appleLyric'); if (cb) cb.checked = false;
+    const sw = document.getElementById('alLayoutSwitch'); if (sw) sw.checked = false;
+  } catch (e) {}
 }
 window.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && alEl('alView') && alEl('alView').classList.contains('show')) {
@@ -6976,14 +7208,14 @@ function updateAppleLyricBg() {
   } catch (e) {}
 }
 function setAppleLyric(on) {
-  /* 旧实现会给 body 加 apple-lyric 类，现已改为全屏页，不再影响普通歌词 */
+  on = !!on;
+  document.body.classList.toggle('al-on', on);
   try { localStorage.setItem('ncm_apple_lyric', on ? '1' : '0'); } catch (e) {}
+  if (on) { try { alOpen(); } catch (e) {} } else { try { alClose(); } catch (e) {} }
   const cb = $('appleLyric');
-  if (cb) cb.checked = !!on;
-  try {
-    if (on) { if (typeof alOpen === 'function') alOpen(); }
-    else { if (typeof alClose === 'function') alClose(); }
-  } catch (e) {}
+  if (cb) cb.checked = on;
+  const sw = $('alLayoutSwitch');
+  if (sw) sw.checked = on;
   try { savePresets(); } catch (e) {}
 }
 (function initAppleLyric() {
@@ -6994,8 +7226,49 @@ function setAppleLyric(on) {
     cb.checked = on;
     cb.addEventListener('change', function () { setAppleLyric(cb.checked); });
   }
+  function syncTransBtn() {
+    const b = document.getElementById('alTransBtn');
+    if (!b) return;
+    const hidden = document.body.classList.contains('hide-translation');
+    b.classList.toggle('on', !hidden);
+    b.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+  }
+  function bindTransBtn() {
+    const b = document.getElementById('alTransBtn');
+    if (!b) return;
+    syncTransBtn();
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const hidden = !document.body.classList.contains('hide-translation');
+      document.body.classList.toggle('hide-translation', hidden);
+      const cb = document.getElementById('showTranslation');
+      if (cb) cb.checked = !hidden;
+      syncTransBtn();
+      try { savePresets(); } catch (err) {}
+    });
+  }
+  function bindAppleLayoutSwitch() {
+    const sw = document.getElementById('alLayoutSwitch');
+    if (sw) {
+      sw.checked = document.body.classList.contains('al-on');
+      sw.addEventListener('change', function () { setAppleLyric(sw.checked); });
+    }
+    const toggleWrap = document.getElementById('alLayoutToggle');
+    if (toggleWrap) toggleWrap.addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'alLayoutSwitch') return;
+      setAppleLyric(!document.body.classList.contains('al-on'));
+    });
+  }
+  function bindAppleLayoutUI() {
+    bindAppleLayoutSwitch();
+    bindTransBtn();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindAppleLayoutUI);
+  } else {
+    bindAppleLayoutUI();
+  }
   setAppleLyric(on);
-  if (on) { try { if (typeof alOpen === 'function') alOpen(); } catch (e) {} }
 })();
 
 /* 歌词滚动 / 打字机 绑定 */
@@ -8161,15 +8434,16 @@ function bvOnNav(kind) {
 function clampBigView() {
   const b = $('bigView');
   if (!b || !b.classList.contains('show')) return;
-  // 直接按像素居中定位（不用百分比 transform，避免 vh/% 在 Electron 缩放下的偏差）
-  const w = b.offsetWidth, h = b.offsetHeight;
-  const pad = 8;
-  const maxLeft = Math.max(pad, window.innerWidth - w - pad);
-  const maxTop = Math.max(pad, window.innerHeight - h - pad);
-  const left = Math.min(maxLeft, Math.max(pad, Math.round((window.innerWidth - w) / 2)));
-  const top = Math.min(maxTop, Math.max(pad, Math.round((window.innerHeight - h) / 2)));
-  b.style.left = left + 'px';
-  b.style.top = top + 'px';
+  // 大视口铺满整个视口（内联尺寸，优先级高于所有样式表规则）
+  b.style.left = '0';
+  b.style.top = '0';
+  b.style.right = '0';
+  b.style.bottom = '0';
+  b.style.width = 'auto';
+  b.style.height = 'auto';
+  b.style.maxWidth = 'none';
+  b.style.maxHeight = 'none';
+  b.style.borderRadius = '0';
   b.style.transform = 'none';
 }
 window.addEventListener('resize', function () { setTimeout(clampBigView, 60); });
@@ -10896,7 +11170,11 @@ function dvWire() {
   if (listHide) listHide.addEventListener('click', () => dvSetList(false));
   if (listShow) listShow.addEventListener('click', () => dvSetList(true));
   const topBtn = $('discBtnTop');
-  if (topBtn) topBtn.addEventListener('click', function () { bvOpenDiscEmbedded(); });
+  if (topBtn) topBtn.addEventListener('click', function () {
+    /* 未打开大视口 → 打开；已打开但最小化 → 恢复 */
+    if (typeof bvRestore === 'function') bvRestore();
+    else setViewMode('big');
+  });
   const modeBtn = $('dvModeBtn');
   if (modeBtn) {
     modeBtn.textContent = DV_MODE === 'case' ? '切换成光盘' : '切换成专辑盒';
@@ -11053,6 +11331,15 @@ init();
     </div>
     <textarea id="paramExportText" readonly style="flex:1;min-height:320px;margin:0;padding:12px;background:#0b1220;color:#cbd5e1;border:0;outline:none;font:12px/1.5 Consolas,monospace;resize:none;"></textarea>
   </div>
+</div>
+
+<div id="alLayoutToggle" title="切换 Apple 歌词布局">
+  <button id="alTransBtn" type="button" title="开启 / 关闭歌词翻译">译</button>
+  <span class="al-lbl">Apple</span>
+  <label class="al-ts">
+    <input type="checkbox" id="alLayoutSwitch">
+    <i></i>
+  </label>
 </div>
 </body>
 </html>
