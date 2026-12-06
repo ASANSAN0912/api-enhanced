@@ -1987,6 +1987,89 @@
   #bigView .bv-back:hover{ opacity:1; background:rgba(20,32,48,.08); }
   #bigView .bv-back[hidden]{ display:none; }
 
+  /* ==== 3D 选歌嵌入大视口 ==== */
+  /* ===== 3D 选歌作为大视口内部视图（不是浮层） ===== */
+#bigView .bv-main{ position:relative; overflow:hidden; }
+#bigView #discView.in-bv{  max-width:100% !important;
+  max-height:100% !important;
+  overflow:hidden !important;
+  position:absolute !important;
+  inset:0 !important;
+  width:auto !important; height:auto !important;
+  transform:none !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  z-index:2 !important;
+  opacity:1 !important; visibility:visible !important; pointer-events:auto !important;
+  background:rgba(240,245,252,.72) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.04);
+  backdrop-filter:blur(18px) saturate(1.04);
+}
+#bigView #discView.in-bv .dv-stage{
+  background:radial-gradient(62% 55% at 46% 44%, rgba(248,251,255,.92) 0%, rgba(255,255,255,.62) 70%) !important;
+  border-radius:0 !important;
+}
+#bigView #discView.in-bv .dv-panel{
+  background:rgba(255,255,255,.58) !important;
+  border-left:1px solid rgba(20,32,48,.08) !important;
+}
+/* 选歌占据内容区时，隐藏大视口原来的页面内容 */
+body.bv-disc-embedded #bigView .bv-home,
+body.bv-disc-embedded #bigView .bv-album,
+body.bv-disc-embedded #bigView .bv-list,
+body.bv-disc-embedded #bigView .bv-settings,
+body.bv-disc-embedded #bigView .bv-topbar{ display:none !important; }
+body.bv-disc-embedded #discView{
+    position:fixed !important;
+    inset:auto !important;
+    transform:none !important;
+    border-radius:12px !important;
+    overflow:hidden !important;
+    z-index:15 !important;
+    background:rgba(238,243,251,.93) !important;
+    -webkit-backdrop-filter:blur(24px) saturate(1.06);
+    backdrop-filter:blur(24px) saturate(1.06);
+    box-shadow:none !important;
+    transition:opacity .22s ease !important;
+  }
+  /* 打开时：左侧栏向左收起 */
+  body.bv-disc-embedded #bigView .bv-side{
+    width:0 !important; min-width:0 !important; max-width:0 !important;
+    padding:0 !important; margin:0 !important; border:0 !important;
+    overflow:hidden !important;
+    transform:translateX(-115%) !important;
+    opacity:0 !important;
+    pointer-events:none !important;
+    transition:width .42s cubic-bezier(.22,1,.36,1), padding .42s, transform .42s cubic-bezier(.22,1,.36,1), opacity .3s ease !important;
+  }
+  /* 内部视图模式下内容区不模糊（选歌本身就在 .bv-main 里） */
+  #bigView .bv-side, #bigView .bv-main{ will-change:transform,filter,opacity; }
+  body.bv-disc-embedded #discView .dv-stage{
+    background:radial-gradient(62% 55% at 46% 44%, rgba(248,251,255,.96) 0%, rgba(255,255,255,.72) 70%) !important;
+    border-radius:12px 0 0 12px !important;
+  }
+  body.bv-disc-embedded #discView .dv-panel{
+    background:rgba(255,255,255,.62) !important;
+    border-left:1px solid rgba(20,32,48,.08) !important;
+    -webkit-backdrop-filter:blur(12px);
+    backdrop-filter:blur(12px);
+  }
+  body.bv-disc-embedded #discView .dv-hint{ color:#5b6b82 !important; }
+
+  /* 关闭按钮（与大视口按钮风格一致） */
+  #bvDiscClose{
+    position:absolute; top:12px; right:12px; z-index:1006;
+    width:30px; height:30px; padding:0;
+    display:flex; align-items:center; justify-content:center;
+    border:0; border-radius:50%; cursor:pointer;
+    background:rgba(20,32,48,.52); color:#fff; font-size:18px; line-height:1;
+    transition:background .15s;
+  }
+  #bvDiscClose:hover{ background:rgba(20,32,48,.78); }
+  body.bv-disc-embedded.disc-mode{ background:transparent !important; }
+  /* 嵌入时隐藏"收起整页"按钮，改用大视口返回 */
+  body.bv-disc-embedded #dvTopClose{ display:none !important; }
+
   /* ==== inline art anim ==== */
   /* 专辑页封面：找到 Apple 高清封面时在封面框内做缓慢缩放/扫光（内联动态展示） */
   #bigView .alb-cover-wrap{ position:relative; flex:0 0 auto; width:184px; height:184px; border-radius:12px; overflow:hidden;
@@ -2038,6 +2121,292 @@
   #bigView .srch-tab:hover{ background:rgba(255,255,255,.95); }
   #bigView .srch-tab{ color:#2b3a4d !important; }
   #bigView .srch-tab.on{ background:#111827 !important; border-color:#111827 !important; color:#ffffff !important; }
+
+
+  
+
+
+  /* ===== Apple Music 全屏歌词播放页 ===== */
+  #alView{
+    position:fixed; inset:0; z-index:70; display:none;
+    color:#fff; overflow:hidden;
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  #alView.show{ display:block; }
+  #alBg{ position:absolute; inset:0; overflow:hidden; background:#0b1530; }
+  #alBg img{ width:100%; height:100%; object-fit:cover;
+    filter:blur(72px) saturate(1.35) brightness(.62); transform:scale(1.25); }
+  #alBg::after{ content:""; position:absolute; inset:0;
+    background:linear-gradient(105deg, rgba(18,28,58,.30) 0%, rgba(12,22,48,.52) 55%, rgba(8,16,38,.66) 100%); }
+  #alClose{ position:absolute; top:16px; left:20px; z-index:3;
+    width:38px; height:38px; padding:0; border:0; border-radius:50%;
+    background:transparent; color:rgba(255,255,255,.75); font-size:26px; line-height:1; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; transition:color .15s, background .15s; }
+  #alClose:hover{ color:#fff; background:rgba(255,255,255,.10); }
+  #alInner{ position:relative; z-index:2; height:100%; box-sizing:border-box;
+    display:grid; grid-template-columns:minmax(280px, 38%) minmax(0, 1fr);
+    gap:clamp(24px, 4vw, 64px); padding:clamp(24px, 4vh, 56px) clamp(28px, 5vw, 72px);
+    align-items:center; }
+  #alLeft{ width:100%; max-width:min(440px, 100%); justify-self:center; }
+  #alCover{ width:100%; aspect-ratio:1/1; border-radius:14px; object-fit:cover; display:block;
+    box-shadow:0 26px 70px rgba(0,0,0,.48); background:rgba(255,255,255,.08); }
+  #alTitle{ margin-top:20px; font-size:clamp(17px, 1.5vw, 21px); font-weight:700;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #alSub{ margin-top:5px; font-size:clamp(12px, 1.05vw, 14px); font-weight:500;
+    color:rgba(210,225,255,.66); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #alProgWrap{ margin-top:18px; }
+  #alProg{ position:relative; height:4px; border-radius:2px; cursor:pointer;
+    background:rgba(255,255,255,.22); }
+  #alProgFill{ position:absolute; left:0; top:0; bottom:0; width:0%; border-radius:2px;
+    background:rgba(255,255,255,.92); }
+  #alProgDot{ position:absolute; top:50%; width:10px; height:10px; border-radius:50%;
+    background:#fff; transform:translate(-50%,-50%); left:0%; box-shadow:0 1px 6px rgba(0,0,0,.35); }
+  #alTimes{ display:flex; justify-content:space-between; margin-top:8px;
+    font-size:11.5px; color:rgba(210,225,255,.55); font-variant-numeric:tabular-nums; }
+  #alCtrl{ display:flex; align-items:center; justify-content:center; gap:clamp(18px, 2.6vw, 34px);
+    margin-top:14px; }
+  .al-btn{ border:0; background:none; color:rgba(235,244,255,.9); cursor:pointer;
+    width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center;
+    border-radius:50%; transition:background .15s, color .15s, transform .1s; }
+  .al-btn:hover{ background:rgba(255,255,255,.10); color:#fff; }
+  .al-btn:active{ transform:scale(.93); }
+  #alPlay{ width:52px; height:52px; }
+  #alPlay svg{ width:30px; height:30px; }
+  #alVol{ display:flex; align-items:center; gap:10px; margin-top:16px; }
+  #alVol svg{ width:16px; height:16px; color:rgba(220,232,255,.7); flex:0 0 auto; }
+  #alVol input{ flex:1; accent-color:#fff; height:3px; }
+  #alRight{ height:min(74vh, 720px); position:relative; overflow:hidden;
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    mask-image:linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%); }
+  #alLyrics{ position:absolute; left:0; right:0; top:50%;
+    transition:transform .55s cubic-bezier(.22,1,.36,1); will-change:transform; }
+  .al-line{ font-size:clamp(22px, 2.45vw, 34px); font-weight:700; line-height:1.32;
+    letter-spacing:-.012em; padding:9px 0; color:rgba(178,198,235,.34);
+    transition:color .35s ease, opacity .35s ease; cursor:default; }
+  .al-line.near{ color:rgba(198,214,244,.56); }
+  .al-line.active{ color:#f2f7ff; }
+  .al-line .trans{ display:block; margin-top:6px; font-size:.48em; font-weight:500;
+    letter-spacing:0; color:rgba(190,208,240,.42); }
+  .al-line.active .trans{ color:rgba(225,236,255,.72); }
+  .al-line.empty{ color:rgba(178,198,235,.45); font-weight:600; cursor:pointer; }
+
+  /* ===== Apple 歌词页 token 校准（对齐 --headline-elevated: 600 40px/1.1） ===== */
+  #alView, #alView *{
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+      "Helvetica Neue", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing:antialiased; font-synthesis:none;
+  }
+  .al-line{
+    font-size:clamp(24px, 2.9vw, 40px) !important;
+    font-weight:600 !important;
+    line-height:1.12 !important;
+    letter-spacing:-.022em !important;
+    padding:11px 0 !important;
+    color:rgba(176,196,232,.30) !important;
+  }
+  .al-line.near{ color:rgba(196,212,242,.46) !important; }
+  .al-line.active{
+    color:rgba(255,255,255,.97) !important;
+  }
+  .al-line .trans{
+    font-size:.42em !important; font-weight:500 !important;
+    margin-top:7px !important; letter-spacing:0 !important;
+    color:rgba(186,204,238,.34) !important;
+  }
+  .al-line.active .trans{ color:rgba(226,236,255,.62) !important; }
+  #alTitle{ font-size:clamp(18px, 1.6vw, 22px) !important; font-weight:700 !important; letter-spacing:-.01em; }
+  #alSub{ font-size:13px !important; font-weight:500 !important; color:rgba(202,218,246,.62) !important; margin-top:6px !important; }
+  #alTimes{ font-size:11px !important; color:rgba(200,216,244,.52) !important; margin-top:9px !important; }
+  #alProg{ height:3px !important; background:rgba(255,255,255,.20) !important; }
+  #alProgFill{ background:rgba(255,255,255,.95) !important; }
+  #alProgDot{ width:12px !important; height:12px !important; background:#fff !important; opacity:0; transition:opacity .15s; }
+  #alProgWrap:hover #alProgDot{ opacity:1; }
+  #alCtrl{ gap:clamp(22px, 3vw, 40px) !important; margin-top:16px !important; }
+  .al-btn{ width:42px !important; height:42px !important; }
+  .al-btn svg{ width:24px !important; height:24px !important; }
+  #alPlay{ width:58px !important; height:58px !important; }
+  #alPlay svg{ width:34px !important; height:34px !important; }
+  #alVol input{ height:2px !important; accent-color:rgba(255,255,255,.9) !important; }
+  #alVol{ margin-top:18px !important; }
+  #alRight{ height:min(76vh, 760px); }
+  #alInner{ grid-template-columns:minmax(260px, 35%) minmax(0, 1fr); }
+
+  /* ===== Apple 真实歌词变量对齐（music.apple.com --lyrics-line-*） ===== */
+  #alView{
+    --al-line-fs:clamp(22px, 2.7vw, 34px);
+    --al-line-lh:1.2059623529;
+    --al-line-dim:#ffffff2d;
+    --al-line-active:#ffffff;
+  }
+  #alView .al-line{
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif !important;
+    font-size:var(--al-line-fs) !important;
+    font-weight:700 !important;
+    line-height:var(--al-line-lh) !important;
+    letter-spacing:-.015em !important;
+    color:var(--al-line-dim) !important;
+    text-align:initial !important;
+    transform-origin:left center !important;
+    transform:none !important;
+    margin:30px 45px 0 20px !important;
+    padding:0 !important;
+    transition:color .1s linear, transform .1s ease-in-out, padding .1s ease-in-out !important;
+    will-change:color, transform;
+  }
+  #alView .al-line.near{ color:rgba(255,255,255,.18) !important; }
+  #alView .al-line.active{ color:var(--al-line-active) !important; }
+  #alView .al-line .trans{
+    display:block !important;
+    font-size:.64em !important;
+    font-weight:500 !important;
+    line-height:1.2 !important;
+    margin-top:.2em !important;
+    letter-spacing:0 !important;
+    color:rgba(255,255,255,.34) !important;
+  }
+  #alView .al-line.active .trans{ color:rgba(255,255,255,.52) !important; }
+  #alRight{
+    -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,0) 0%, #000 14%, #000 84%, rgba(0,0,0,0) 100%) !important;
+    mask-image:linear-gradient(to bottom, rgba(0,0,0,0) 0%, #000 14%, #000 84%, rgba(0,0,0,0) 100%) !important;
+  }
+  #alTitle{ font-weight:700 !important; }
+  #alSub{ font-weight:500 !important; }
+
+  /* ===== Apple 全屏歌词页版式重排 ===== */
+  #alInner{
+    grid-template-columns:minmax(180px, 25%) minmax(0, 1fr) !important;
+    gap:clamp(20px, 3vw, 56px) !important;
+    padding:clamp(18px, 3.2vh, 42px) clamp(22px, 7vw, 120px) !important;
+    align-items:center !important;
+  }
+  #alLeft{
+    max-width:min(38vh, 400px) !important;
+    justify-self:start !important;
+    width:100% !important;
+  }
+  #alCover{
+    border-radius:9px !important;
+    box-shadow:0 16px 44px rgba(0,0,0,.40) !important;
+  }
+  #alTitle{ margin-top:16px !important; font-size:17px !important; }
+  #alSub{ margin-top:4px !important; font-size:12.5px !important; }
+  #alProgWrap{ margin-top:14px !important; }
+  #alCtrl{ margin-top:12px !important; gap:clamp(18px, 2.2vw, 32px) !important; }
+  .al-btn{ width:36px !important; height:36px !important; }
+  .al-btn svg{ width:20px !important; height:20px !important; }
+  #alPlay{ width:50px !important; height:50px !important; }
+  #alPlay svg{ width:28px !important; height:28px !important; }
+  #alVol{ margin-top:14px !important; }
+
+  /* 右列歌词整体略微上移（Apple 当前行约在 42~45% 高度） */
+  #alRight{ margin-top:-4.5vh !important; height:min(82vh, 820px) !important; }
+  #alView .al-line{ font-size:clamp(21px, 2.5vw, 38px) !important; }
+
+  /* 背景：更亮更彩，接近 Apple 的模糊封面 */
+  #alBg{ background:#101a33 !important; }
+  #alBg img{ filter:blur(80px) saturate(1.45) brightness(.88) !important; transform:scale(1.3) !important; }
+  #alBg::after{
+    background:linear-gradient(102deg,
+      rgba(22,36,72,.16) 0%, rgba(16,28,60,.30) 48%, rgba(10,20,44,.44) 100%) !important;
+  }
+  #alClose{ top:14px !important; left:16px !important; font-size:24px !important; color:rgba(255,255,255,.82) !important; }
+
+  /* ===== Apple 歌词页细节对齐 ===== */
+  #alInner{
+    grid-template-columns:minmax(190px, 27%) minmax(0, 1fr) !important;
+    gap:clamp(22px, 3.6vw, 64px) !important;
+  }
+  #alView .al-line{ font-size:clamp(22px, 2.6vw, 40px) !important; }
+  #alProgDot{ opacity:1 !important; }
+  #alView .al-line .trans{ color:rgba(255,255,255,.30) !important; }
+  #alView .al-line.active .trans{ color:rgba(255,255,255,.46) !important; }
+  #alClose{ font-size:26px !important; }
+
+  /* ===== Apple 真实版式（grid areas + 断点字号） ===== */
+  #alInner{
+    display:grid !important;
+    grid-template-columns:clamp(260px, 31vw, 600px) minmax(0, 46vw) !important;
+    justify-content:center !important;
+    align-items:center !important;
+    gap:clamp(24px, 4vw, 80px) !important;
+    padding:0 clamp(16px, 4vw, 80px) !important;
+    height:100% !important;
+  }
+  /* 左侧：Apple 的 grid-template: artwork auto / metadata 55 / scrubber 65 / controls 55 / volume 26 */
+  #alLeft{
+    display:grid !important;
+    grid-template-rows:auto 55px 65px 55px 26px !important;
+    place-items:center !important;
+    width:100% !important;
+    max-width:600px !important;
+    margin-top:20px !important;
+    justify-self:center !important;
+  }
+  #alCover{
+    width:100% !important; height:auto !important; aspect-ratio:1/1 !important;
+    border-radius:6px !important;
+    box-shadow:0 12px 34px rgba(0,0,0,.38) !important;
+    object-fit:cover !important;
+  }
+  #alMeta{ width:100% !important; text-align:left !important;
+    display:flex !important; flex-direction:column !important; justify-content:center !important;
+    height:100% !important; }
+  #alTitle{ margin:0 !important; font-size:17px !important; font-weight:700 !important; letter-spacing:0 !important; }
+  #alSub{ margin:2px 0 0 !important; font-size:13px !important; font-weight:400 !important; color:rgba(255,255,255,.64) !important; }
+  #alProgWrap{ width:100% !important; margin:0 !important; align-self:center !important; }
+  #alCtrl{ width:100% !important; margin:0 !important; gap:0 !important;
+    justify-content:space-evenly !important; align-items:center !important; }
+  #alVol{ width:100% !important; margin:0 !important; }
+  /* 右侧歌词区 */
+  #alRight{ height:min(86vh, 900px) !important; margin-top:0 !important; width:100% !important;
+    -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,0) 0, #000 80px, #000 calc(100% - 80px), rgba(0,0,0,0) 100%) !important;
+    mask-image:linear-gradient(to bottom, rgba(0,0,0,0) 0, #000 80px, #000 calc(100% - 80px), rgba(0,0,0,0) 100%) !important;
+  }
+  /* 歌词行：Apple 的 token（非当前 40% 白 / 当前 92% 白 / 当前放大 1.05） */
+  #alView .al-line{
+    font-size:28px !important;
+    line-height:1.2142857143 !important;
+    font-weight:700 !important;
+    letter-spacing:0 !important;
+    color:rgba(255,255,255,.40) !important;
+    margin:30px 45px 0 20px !important;
+    padding:0 !important;
+    transform:scale(1) !important;
+    transform-origin:left center !important;
+    text-align:left !important;
+    transition:color .1s linear, transform .1s ease-in-out, padding .1s ease-in-out !important;
+  }
+  #alView .al-line.near{ color:rgba(255,255,255,.34) !important; }
+  #alView .al-line.active{ color:#ffffffeb !important; transform:scale(1.05) !important; }
+  #alView .al-line .trans{ font-size:.64em !important; font-weight:400 !important;
+    line-height:1.2 !important; margin-top:.2em !important; color:rgba(255,255,255,.32) !important; }
+  #alView .al-line.active .trans{ color:rgba(255,255,255,.46) !important; }
+  /* Apple 断点字号 */
+  @media (min-width:1320px){ #alView .al-line{ font-size:38px !important; line-height:1.2105263158 !important; } }
+  @media (min-width:1680px){ #alView .al-line{ font-size:50px !important; line-height:1.2 !important; } }
+  @media (min-width:2000px){ #alView .al-line{ font-size:72px !important; line-height:1.1947644444 !important; } }
+  /* 背景：Apple 是专辑色模糊铺满，不用重暗角 */
+  #alBg img{ filter:blur(60px) saturate(1.5) brightness(.95) !important; transform:scale(1.25) !important; }
+  #alBg::after{ background:linear-gradient(180deg, rgba(0,0,0,.10) 0%, rgba(0,0,0,.22) 60%, rgba(0,0,0,.34) 100%) !important; }
+
+  /* ===== Apple 歌词列最终值（来自 music.apple.com 计算样式） ===== */
+  #alRight{
+    max-width:972.8px !important;
+    width:100% !important;
+    justify-self:start !important;
+  }
+  #alLyrics{
+    mix-blend-mode:plus-lighter !important;
+  }
+  #alView .al-line{
+    margin:0 0 34px 0 !important;
+    line-height:1.2142857143 !important;
+    font-size:28px !important;
+  }
+  @media (min-width:1320px){ #alView .al-line{ font-size:38px !important; line-height:1.2105263158 !important; } }
+  @media (min-width:1680px){ #alView .al-line{ font-size:50px !important; line-height:1.2 !important; } }
+  @media (min-width:2000px){ #alView .al-line{ font-size:72px !important; line-height:1.1947644444 !important; } }
+  #alView .al-line .trans{ margin-top:.2em !important; }
 </style>
 
 </head>
@@ -2087,6 +2456,12 @@
     <button id="minimizeBtn" title="收起面板" aria-label="收起面板">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="2" y1="6" x2="10" y2="6"/></svg>
     </button>
+  </div>
+
+  <div class="file" id="exportParamsRow" style="align-items:center;">
+    <span>参数</span>
+    <button id="exportParamsBtn" type="button" title="导出当前全部参数（复制到剪贴板）"
+      style="padding:3px 10px;border-radius:7px;border:1px solid rgba(20,32,48,.22);background:rgba(255,255,255,.65);color:#1b2a3d;font-size:12px;cursor:pointer;font-family:inherit;">导出参数（复制）</button>
   </div>
 
   <div class="file">
@@ -2176,6 +2551,11 @@
     <summary>歌词</summary>
     <div class="sec-body">
       <div id="lyricPreview"><div id="lpTag"></div></div>
+
+      <label class="toggle-row" style="margin:10px 0 2px;">
+        <span class="lbl">Apple 歌词模式（全屏歌词页）</span>
+        <input type="checkbox" id="appleLyric"><div class="switch"></div>
+      </label>
 
       <div class="seg" id="layoutSeg">
         <button type="button" data-layout="default">竖排</button>
@@ -2567,6 +2947,9 @@ if (/[?&]debug=1/.test(location.search)) console.log('[BUILD]', window.__BUILD);
 const SMALL_REL = 0.35;
 const QUAD_SCALE = 1.2;
 const STORAGE_KEY = 'rainLyricSettings_v1';
+/* ===== 默认参数（由「导出参数」结果填充；版本变化时会覆盖旧存档） ===== */
+const PARAM_DEFAULTS = {};
+const PARAM_DEFAULTS_VER = 'v0';
 
 /* ------------------------------- Shader --------------------------------- */
 const VS_QUAD = `#version 300 es
@@ -3847,6 +4230,66 @@ function render(dt) {
   tmp = wipeA; wipeA = wipeB; wipeB = tmp;
 }
 
+/* ==================== 参数导出 ==================== */
+function collectExportParams() {
+  const data = {};
+  document.querySelectorAll('#ui input[type=range], #ui input[type=color], #ui input[type=checkbox], #ui select, #player input[type=range]').forEach(el => {
+    if (el.id) data[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  ['charEasing', 'twAnchor', 'lyricLayout'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) data[id] = el.value;
+  });
+  const extra = {};
+  ['ncm_apple_lyric', 'ncm_apple_api', 'ncm_api_base', 'ncm_bg_anim'].forEach(k => {
+    const v = localStorage.getItem(k);
+    if (v !== null) extra[k] = v;
+  });
+  return {
+    build: (window.__BUILD || ''),
+    exportedAt: new Date().toISOString(),
+    settings: data,
+    extra: extra
+  };
+}
+
+function openParamExport() {
+  try { savePresets(); } catch (e) {}
+  const modal = document.getElementById('paramExportModal');
+  const ta = document.getElementById('paramExportText');
+  if (!modal || !ta) return;
+  ta.value = JSON.stringify(collectExportParams(), null, 2);
+  modal.style.display = 'flex';
+  ta.focus();
+  try { ta.select(); } catch (e) {}
+}
+
+(function initParamExport() {
+  const btn = document.getElementById('exportParamsBtn');
+  if (btn) btn.addEventListener('click', openParamExport);
+  const copy = document.getElementById('paramCopyBtn');
+  if (copy) copy.addEventListener('click', function () {
+    const ta = document.getElementById('paramExportText');
+    if (!ta) return;
+    const txt = ta.value;
+    const done = function () { copy.textContent = '已复制'; setTimeout(function () { copy.textContent = '复制'; }, 1500); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done).catch(function () { ta.select(); document.execCommand('copy'); done(); });
+      } else { ta.select(); document.execCommand('copy'); done(); }
+    } catch (e) { ta.select(); document.execCommand('copy'); done(); }
+  });
+  const close = document.getElementById('paramCloseBtn');
+  if (close) close.addEventListener('click', function () {
+    const m = document.getElementById('paramExportModal');
+    if (m) m.style.display = 'none';
+  });
+  const modal = document.getElementById('paramExportModal');
+  if (modal) modal.addEventListener('click', function (e) {
+    if (e.target === modal) modal.style.display = 'none';
+  });
+})();
+
 /* ==================== 预设与登录态存储 ==================== */
 function savePresets() {
   const data = {};
@@ -3866,10 +4309,22 @@ function savePresets() {
 }
 
 function loadPresets() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (!saved) return;
+  let data = null;
   try {
-    const data = JSON.parse(saved);
+    const saved = localStorage.getItem(STORAGE_KEY);
+    data = saved ? JSON.parse(saved) : null;
+  } catch (e) { data = null; }
+  /* 默认参数升级：版本不一致时用 PARAM_DEFAULTS 覆盖（保存为新默认） */
+  try {
+    if (PARAM_DEFAULTS && Object.keys(PARAM_DEFAULTS).length &&
+        localStorage.getItem('ncm_defaults_ver') !== PARAM_DEFAULTS_VER) {
+      data = Object.assign({}, data || {}, PARAM_DEFAULTS);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      localStorage.setItem('ncm_defaults_ver', PARAM_DEFAULTS_VER);
+    }
+  } catch (e) {}
+  if (!data) return;
+  try {
     Object.keys(data).forEach(id => {
       const el = document.getElementById(id);
       if (el) {
@@ -5596,6 +6051,7 @@ function smoothBgSwitch() {
 async function playSong(song) {
   currentSong = song; triedFallback = false;
   try { saveResumeState(); } catch (e) {}
+  try { updateAppleLyricBg(); } catch (e) {}
   ncmRecentPush({ id: song.id, name: song.name, artist: song.artist, cover: song.cover });
   fadeSwapText(nowName, song.name || '未知歌曲', nowArtist, song.artist || '未知歌手');
   setPlayerStatus('加载中…'); renderLyrics([]);
@@ -6319,6 +6775,228 @@ function updateFillProgress(force) {
     }
   }
 }
+
+/* ===== Apple Music 全屏歌词播放页 ===== */
+let __alTimer = null, __alLines = [], __alActive = -99;
+function alEl(id) { return document.getElementById(id); }
+function alBuild() {
+  if (alEl('alView')) return;
+  const v = document.createElement('div');
+  v.id = 'alView';
+  v.innerHTML = [
+    '<div id="alBg"><img alt=""></div>',
+    '<button id="alClose" type="button" aria-label="关闭歌词">&times;</button>',
+    '<div id="alInner">',
+      '<div id="alLeft">',
+        '<img id="alCover" alt="">',
+        '<div id="alMeta"><div id="alTitle">未播放</div><div id="alSub">—</div></div>',
+        '<div id="alProgWrap"><div id="alProg"><div id="alProgFill"></div><div id="alProgDot"></div></div>',
+          '<div id="alTimes"><span id="alCur">0:00</span><span id="alDur">0:00</span></div></div>',
+        '<div id="alCtrl">',
+          '<button class="al-btn" id="alShuffle" title="随机播放"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>',
+          '<button class="al-btn" id="alPrev" title="上一首"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 5h2v14H6z"/><path d="M20 5v14l-11-7z"/></svg></button>',
+          '<button class="al-btn" id="alPlay" title="播放/暂停"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>',
+          '<button class="al-btn" id="alNext" title="下一首"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M18 5h2v14h-2z"/><path d="M4 5v14l11-7z"/></svg></button>',
+          '<button class="al-btn" id="alRepeat" title="循环模式"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg></button>',
+        '</div>',
+        '<div id="alVol"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input type="range" id="alVolRange" min="0" max="1" step="0.01" value="1"></div>',
+      '</div>',
+      '<div id="alRight"><div id="alLyrics"></div></div>',
+    '</div>'
+  ].join('');
+  document.body.appendChild(v);
+
+  v.querySelector('#alClose').addEventListener('click', function () { try { setAppleLyric(false); } catch (e) { alClose(); } });
+  v.querySelector('#alPlay').addEventListener('click', function () {
+    if (!currentSong) return;
+    if (audio.paused) audio.play().catch(function () {}); else audio.pause();
+  });
+  v.querySelector('#alPrev').addEventListener('click', function () { if (typeof playPrev === 'function') playPrev(); });
+  v.querySelector('#alNext').addEventListener('click', function () { if (typeof playNext === 'function') playNext(false); });
+  v.querySelector('#alShuffle').addEventListener('click', function () {
+    playMode = (playMode === 'shuffle') ? 'list' : 'shuffle';
+    if (typeof applyModeIcon === 'function') applyModeIcon();
+    alSync();
+  });
+  v.querySelector('#alRepeat').addEventListener('click', function () {
+    if (typeof cyclePlayMode === 'function') cyclePlayMode();
+    alSync();
+  });
+  const vol = v.querySelector('#alVolRange');
+  if (vol) {
+    vol.value = String(audio.volume);
+    vol.addEventListener('input', function () { audio.volume = parseFloat(vol.value) || 0; });
+  }
+  const prog = v.querySelector('#alProg');
+  if (prog) prog.addEventListener('click', function (e) {
+    if (!audio.duration || !isFinite(audio.duration)) return;
+    const r = prog.getBoundingClientRect();
+    audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * audio.duration;
+    alSync();
+  });
+  const lyr = v.querySelector('#alLyrics');
+  if (lyr) lyr.addEventListener('click', function (e) {
+    const line = e.target.closest('.al-line');
+    if (!line || line.dataset.t == null) return;
+    const t = parseFloat(line.dataset.t);
+    if (isFinite(t)) { audio.currentTime = t; alSync(); }
+  });
+}
+
+function alFmt(x) { return isFinite(x) && x >= 0 ? Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0') : '0:00'; }
+
+function alRenderLyrics() {
+  const box = alEl('alLyrics');
+  if (!box) return;
+  __alLines = []; __alActive = -99;
+  box.innerHTML = '';
+  const list = (typeof currentLyrics !== 'undefined' && currentLyrics) ? currentLyrics : [];
+  if (!list.length) {
+    const d = document.createElement('div');
+    d.className = 'al-line empty'; d.textContent = '暂无歌词';
+    box.appendChild(d);
+    return;
+  }
+  for (let i = 0; i < list.length; i++) {
+    const line = list[i];
+    const d = document.createElement('div');
+    d.className = 'al-line';
+    d.dataset.t = String(line.time || 0);
+    d.textContent = line.text || '♪';
+    if (line.translation) {
+      const tr = document.createElement('span');
+      tr.className = 'trans'; tr.textContent = line.translation;
+      d.appendChild(tr);
+    }
+    box.appendChild(d);
+    __alLines.push(d);
+  }
+}
+
+function alSync() {
+  if (!alEl('alView') || !alEl('alView').classList.contains('show')) return;
+  const song = (typeof currentSong !== 'undefined') ? currentSong : null;
+  const cov = alEl('alCover'), bgImg = document.querySelector('#alBg img');
+  const cover = (song && song.cover) || '';
+  if (cov && cover && cov.getAttribute('src') !== cover) cov.src = cover;
+  if (bgImg && cover && bgImg.getAttribute('src') !== cover) bgImg.src = cover;
+  alEl('alTitle').textContent = song ? (song.name || '未知歌曲') : '未播放';
+  alEl('alSub').textContent = song ? (song.artist || '未知歌手') : '—';
+
+  const dur = audio.duration, cur = audio.currentTime || 0;
+  const pct = (dur && isFinite(dur) && dur > 0) ? Math.max(0, Math.min(1, cur / dur)) : 0;
+  const fill = alEl('alProgFill'), dot = alEl('alProgDot');
+  if (fill) fill.style.width = (pct * 100).toFixed(2) + '%';
+  if (dot) dot.style.left = (pct * 100).toFixed(2) + '%';
+  alEl('alCur').textContent = alFmt(cur);
+  alEl('alDur').textContent = (isFinite(dur) && dur > 0) ? ('-' + alFmt(Math.max(0, dur - cur))) : alFmt(dur);
+
+  const pb = alEl('alPlay');
+  if (pb) pb.innerHTML = (audio.paused
+    ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>');
+  const sh = alEl('alShuffle');
+  if (sh) sh.style.opacity = playMode === 'shuffle' ? '1' : '.45';
+  const rp = alEl('alRepeat');
+  if (rp) rp.style.opacity = (playMode === 'single' || playMode === 'list' || playMode === 'order') ? '.85' : '.45';
+
+  if (!__alLines.length) return;
+  const list = (typeof currentLyrics !== 'undefined' && currentLyrics) ? currentLyrics : [];
+  let idx = -1;
+  for (let i = 0; i < list.length; i++) { if (list[i].time <= cur + 0.15) idx = i; else break; }
+  if (idx !== __alActive) {
+    __alActive = idx;
+    for (let i = 0; i < __alLines.length; i++) {
+      const el = __alLines[i];
+      el.classList.toggle('active', i === idx);
+      el.classList.toggle('near', Math.abs(i - idx) === 1);
+    }
+    const target = __alLines[Math.max(0, idx)];
+    const wrap = alEl('alRight'), box = alEl('alLyrics');
+    if (target && wrap && box) {
+      /* 让当前行垂直居中：box 在 top:50%，只需把目标行中心移到 box 原点 */
+      const offset = -(target.offsetTop + target.offsetHeight / 2);
+      box.style.transform = 'translateY(' + offset + 'px)';
+    }
+  }
+}
+
+function alOpen() {
+  alBuild();
+  const v = alEl('alView');
+  if (!v) return;
+  v.classList.add('show');
+  alRenderLyrics();
+  alSync();
+  if (!__alTimer) __alTimer = setInterval(alSync, 250);
+  document.body.classList.add('al-on');
+}
+function alClose() {
+  const v = alEl('alView');
+  if (v) v.classList.remove('show');
+  if (__alTimer) { clearInterval(__alTimer); __alTimer = null; }
+  document.body.classList.remove('al-on');
+}
+window.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && alEl('alView') && alEl('alView').classList.contains('show')) {
+    try { setAppleLyric(false); } catch (err) { alClose(); }
+  }
+});
+
+/* ===== Apple 歌词模式 ===== */
+let __appleLyricImg = null;
+function appleLyricBgEl() {
+  let box = document.getElementById('appleLyricBg');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'appleLyricBg';
+    box.innerHTML = '<img alt="">';
+    document.body.appendChild(box);
+    __appleLyricImg = box.querySelector('img');
+  }
+  if (!__appleLyricImg) __appleLyricImg = box.querySelector('img');
+  return box;
+}
+function updateAppleLyricBg() {
+  if (!document.body.classList.contains('apple-lyric')) return;
+  try {
+    appleLyricBgEl();
+    if (!__appleLyricImg) return;
+    const song = currentSong;
+    if (!song) return;
+    if (song.cover) {
+      if (__appleLyricImg.getAttribute('src') !== song.cover) __appleLyricImg.src = song.cover;
+      return;
+    }
+    const wantId = String(song.id);
+    fetchSongCover(song.id).then(function (c) {
+      if (!c) return;
+      if (currentSong && String(currentSong.id) === wantId && __appleLyricImg) __appleLyricImg.src = c;
+    }).catch(function () {});
+  } catch (e) {}
+}
+function setAppleLyric(on) {
+  /* 旧实现会给 body 加 apple-lyric 类，现已改为全屏页，不再影响普通歌词 */
+  try { localStorage.setItem('ncm_apple_lyric', on ? '1' : '0'); } catch (e) {}
+  const cb = $('appleLyric');
+  if (cb) cb.checked = !!on;
+  try {
+    if (on) { if (typeof alOpen === 'function') alOpen(); }
+    else { if (typeof alClose === 'function') alClose(); }
+  } catch (e) {}
+  try { savePresets(); } catch (e) {}
+}
+(function initAppleLyric() {
+  const cb = $('appleLyric');
+  let on = false;
+  try { on = localStorage.getItem('ncm_apple_lyric') === '1'; } catch (e) {}
+  if (cb) {
+    cb.checked = on;
+    cb.addEventListener('change', function () { setAppleLyric(cb.checked); });
+  }
+  setAppleLyric(on);
+  if (on) { try { if (typeof alOpen === 'function') alOpen(); } catch (e) {} }
+})();
 
 /* 歌词滚动 / 打字机 绑定 */
 $('lyricScrollOn').addEventListener('change', (e) => { setLyricStatic(!e.target.checked); savePresets(); });
@@ -7612,6 +8290,7 @@ $('ui').addEventListener('change', () => {
             <div class="side-sec">我的音乐</div>
             <button class="bv-nav side-pill" type="button" data-nav="liked">我喜欢的音乐</button>
             <button class="bv-nav side-pill" type="button" data-nav="recent">最近播放</button>
+            <button class="bv-nav side-pill" type="button" data-nav="disc">3D 选歌</button>
             <button class="bv-nav side-pill" type="button" data-nav="subscribed">收藏的歌单</button>
             <button class="bv-nav side-pill" type="button" data-nav="created">创建的歌单</button>
             <div class="side-sec">其他</div>
@@ -7706,6 +8385,7 @@ $('ui').addEventListener('change', () => {
     if (b) b.hidden = !(V.history && V.history.length);
   }
   function bvGoBack() {
+    if (document.body.classList.contains('bv-disc-embedded')) { bvCloseDiscEmbedded(); return; }
     if (!V.history || !V.history.length) return;
     const prev = V.history.pop();
     V.currentView = prev;
@@ -8315,6 +8995,7 @@ $('ui').addEventListener('change', () => {
       if (k === 'home') loadHome();
       else if (k === 'liked') loadLiked();
       else if (k === 'recent') loadRecent();
+      else if (k === 'disc') bvOpenDiscEmbedded();
       else if (k === 'subscribed') loadPlaylists('subscribed');
       else if (k === 'created') loadPlaylists('created');
       else if (k === 'settings') { navOn('settings'); showSettingsView(); }
@@ -8784,6 +9465,108 @@ $('ui').addEventListener('change', () => {
   bvRenderUser = renderUser;
   window.bvUnlocked = true;
 })();
+
+/* ==================== 3D 选歌嵌入大视口 ==================== */
+function bvSyncDiscRect() {
+  /* 嵌入模式使用 CSS 居中卡片，不再按大视口面板测量尺寸 */
+}
+
+function bvCenterDisc() {
+  /* 内部视图模式：由 CSS 撑满 .bv-main，无需定位 */
+}
+
+function bvOpenDiscEmbedded() {
+  if (!document.body.classList.contains('big-view')) {
+    try { setViewMode('big'); } catch (e) {}
+  }
+  const bv = document.getElementById('bigView');
+  if (bv) {
+    bv.style.setProperty('display', 'block', 'important');
+    bv.style.setProperty('visibility', 'visible', 'important');
+  }
+  const v = document.getElementById('discView');
+  const main = document.querySelector('#bigView .bv-main');
+  if (v && main && v.parentNode !== main) {
+    v.__origParent = v.__origParent || v.parentNode;
+    main.appendChild(v);
+    v.classList.add('in-bv');
+  } else if (v) {
+    v.classList.add('in-bv');
+  }
+  if (v && !document.getElementById('bvDiscClose')) {
+    const btn = document.createElement('button');
+    btn.id = 'bvDiscClose';
+    btn.type = 'button';
+    btn.title = '关闭 3D 选歌';
+    btn.setAttribute('aria-label', '关闭 3D 选歌');
+    btn.innerHTML = '&times;';
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault(); ev.stopPropagation();
+      try { bvCloseDiscEmbedded(); } catch (e) {}
+    });
+    v.appendChild(btn);
+  }
+  document.body.classList.add('bv-disc-embedded');
+  /* 背景：disc-mode 会隐藏雨幕画布，这里强制恢复，并给页面浅色底 */
+  document.documentElement.style.setProperty('background', '#eef3fb', 'important');
+  document.body.style.setProperty('background', '#eef3fb', 'important');
+  (function () {
+    const cv = document.getElementById('c');
+    if (cv) {
+      cv.style.setProperty('display', 'block', 'important');
+      cv.style.setProperty('visibility', 'visible', 'important');
+      cv.style.setProperty('opacity', '1', 'important');
+    }
+    const bvv = document.getElementById('bigView');
+    if (bvv) bvv.style.setProperty('display', 'block', 'important');
+  })();
+  try { if (typeof dvOpen === 'function') dvOpen(); } catch (e) {}
+  /* 保留 disc-mode（smoke/内部逻辑依赖），大视口已用行内 display:block 强制显示 */
+  if (bv) {
+    bv.style.setProperty('display', 'block', 'important');
+    bv.style.setProperty('visibility', 'visible', 'important');
+  }
+  setTimeout(function () {
+    try { if (typeof dvRelayout === 'function') dvRelayout(); } catch (e) {}
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+  }, 120);
+  setTimeout(function () {
+    try { if (typeof dvRelayout === 'function') dvRelayout(); } catch (e) {}
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+  }, 420);
+}
+
+function bvCloseDiscEmbedded() {
+  document.body.classList.remove('bv-disc-embedded');
+  const v = document.getElementById('discView');
+  try { if (typeof DV !== 'undefined' && DV.open && typeof dvClose === 'function') dvClose(); } catch (e) {}
+  if (v) {
+    v.classList.remove('in-bv');
+    v.style.removeProperty('left'); v.style.removeProperty('top');
+    v.style.removeProperty('width'); v.style.removeProperty('height');
+    v.style.removeProperty('transform'); v.style.removeProperty('position');
+    v.style.removeProperty('inset');
+    if (v.__origParent && v.parentNode !== v.__origParent) {
+      v.__origParent.appendChild(v);
+    }
+  }
+  const cb = document.getElementById('bvDiscClose');
+  if (cb) cb.remove();
+  try {
+    document.documentElement.style.removeProperty('background');
+    document.body.style.removeProperty('background');
+    const cv2 = document.getElementById('c');
+    if (cv2) { cv2.style.removeProperty('display'); cv2.style.removeProperty('visibility'); cv2.style.removeProperty('opacity'); }
+  } catch (e) {}
+  const bv = document.getElementById('bigView');
+  if (bv) { bv.style.removeProperty('display'); bv.style.removeProperty('visibility'); }
+  try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+}
+
+/* 顶部原有的 3D 入口也走嵌入模式 */
+window.addEventListener('resize', function () {
+  if (document.body.classList.contains('bv-disc-embedded')) { try { bvCenterDisc(); } catch (e) {} }
+});
 
 /* ==================== 恢复上次播放（EXE 启动续播） ==================== */
 const RESUME_KEY = 'ncm_resume_v1';
@@ -9701,7 +10484,7 @@ function dvOpen() {
   else if (DV.activeGroup >= 0) dvExpandGroup(DV.activeGroup);
 }
 
-function dvClose() {
+const __dvCloseOrig = function () {
   dvCloseWall();
   DV.open = false;
   document.body.classList.remove('disc-mode');
@@ -9710,7 +10493,24 @@ function dvClose() {
   try {
     if (location.hash === '#disc') history.replaceState(null, '', location.pathname + location.search);
   } catch (e) { /* 忽略 */ }
+  try {
+    document.body.classList.remove('bv-disc-embedded');
+    const dvv = document.getElementById('discView');
+    if (dvv) {
+      dvv.classList.remove('in-bv');            /* 退出"大视口内部视图"模式 */
+      dvv.style.left = ''; dvv.style.top = '';
+      dvv.style.width = ''; dvv.style.height = '';
+      dvv.style.transform = ''; dvv.style.position = ''; dvv.style.inset = '';
+      if (dvv.__origParent && dvv.parentNode !== dvv.__origParent) dvv.__origParent.appendChild(dvv);
+    }
+    const bvv = document.getElementById('bigView');
+    if (bvv) { bvv.style.removeProperty('display'); bvv.style.removeProperty('visibility'); }
+    const cb = document.getElementById('bvDiscClose');
+    if (cb) cb.remove();
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+  } catch (e) {}
 }
+var dvClose = __dvCloseOrig;
 
 function dvStep(delta) {
   const n = DV.items.length;
@@ -10096,7 +10896,7 @@ function dvWire() {
   if (listHide) listHide.addEventListener('click', () => dvSetList(false));
   if (listShow) listShow.addEventListener('click', () => dvSetList(true));
   const topBtn = $('discBtnTop');
-  if (topBtn) topBtn.addEventListener('click', dvOpen);
+  if (topBtn) topBtn.addEventListener('click', function () { bvOpenDiscEmbedded(); });
   const modeBtn = $('dvModeBtn');
   if (modeBtn) {
     modeBtn.textContent = DV_MODE === 'case' ? '切换成光盘' : '切换成专辑盒';
@@ -10241,5 +11041,18 @@ function init() {
 
 init();
 </script>
+
+<div id="paramExportModal" style="position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);">
+  <div style="width:min(720px,92vw);max-height:82vh;display:flex;flex-direction:column;background:#0f172a;color:#e5e7eb;border:1px solid rgba(255,255,255,.15);border-radius:12px;overflow:hidden;">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.1);">
+      <b style="font-size:13px;">参数导出（复制后发给开发者，即可设为默认值）</b>
+      <div style="display:flex;gap:8px;">
+        <button id="paramCopyBtn" type="button" style="padding:4px 10px;border-radius:6px;border:0;background:#2563eb;color:#fff;font-size:12px;cursor:pointer;">复制</button>
+        <button id="paramCloseBtn" type="button" style="padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#e5e7eb;font-size:12px;cursor:pointer;">关闭</button>
+      </div>
+    </div>
+    <textarea id="paramExportText" readonly style="flex:1;min-height:320px;margin:0;padding:12px;background:#0b1220;color:#cbd5e1;border:0;outline:none;font:12px/1.5 Consolas,monospace;resize:none;"></textarea>
+  </div>
+</div>
 </body>
 </html>
