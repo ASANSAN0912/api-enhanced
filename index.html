@@ -11510,6 +11510,17 @@ function dvStep(delta) {
 
 /* 滚轮切歌 / 重排后，强制回到用户选择的「歌单展开/收起」状态，
    避免滚动一下右栏歌单又自己弹回来（列表状态切换只能用两侧箭头） */
+if (!window.__dvGlobalWheelBound) {
+  window.__dvGlobalWheelBound = true;
+  window.addEventListener('wheel', function () {
+    try {
+      if (document.body.classList.contains('disc-mode')) {
+        window.__dvScrollingUntil = Date.now() + 600;
+      }
+    } catch (e) {}
+  }, { passive: true, capture: true });
+}
+
 function dvKeepListState() {
   const v = $('discView');
   if (!v) return;
@@ -11894,8 +11905,16 @@ function dvWire() {
   /* 箭头点击：滚动中/滚动后 400ms 内忽略，且 300ms 内只响应一次（防滚轮/触控板误触） */
   const dvToggleGuard = function (open, e) {
     const now = Date.now();
+    const trusted = !!(e && e.isTrusted);
+    const until = window.__dvScrollingUntil || 0;
+    const blocked = trusted && now < until;
+    try {
+      window.__dvArrowLog = window.__dvArrowLog || [];
+      window.__dvArrowLog.push({ t: now, open: open, trusted: trusted, blocked: blocked, until: until });
+      if (window.__dvArrowLog.length > 20) window.__dvArrowLog.shift();
+    } catch (err) {}
     /* 只拦截「真实用户」在滚动窗口期内的误触（程序化 click 不受影响） */
-    if (e && e.isTrusted && window.__dvScrollingUntil && now < window.__dvScrollingUntil) return;
+    if (blocked) return;
     if (open) {
       window.__dvAllowListOpen = true;
       try { dvSetList(true); } finally { window.__dvAllowListOpen = false; }
