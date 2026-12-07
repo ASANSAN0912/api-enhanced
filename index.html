@@ -7609,7 +7609,7 @@ function alBgMountVideo(url) {
     } catch (e) {}
   };
   ['loadedmetadata', 'canplay', 'playing', 'error', 'stalled', 'suspend'].forEach(function (ev) {
-    v.addEventListener(ev, function () { bgLog(ev, v.error ? String(v.error.code || '') : (v.readyState + '')); });
+    v.addEventListener(ev, function () { bgLog(ev, v.error ? (String(v.error.code || '') + ':' + String(v.error.message || '').slice(0, 120)) : (v.readyState + '')); });
   });
   bgLog('mount', url.slice(0, 80));
   setTimeout(function () { if (!revealed) fail(); }, 9000);
@@ -7617,9 +7617,10 @@ function alBgMountVideo(url) {
   const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
   const useNative = nativeHls && nativeHls !== 'no';
   if (/\.m3u8/i.test(url) && !useNative) {
-    if (typeof loadHlsJs !== 'function') { fail(); return; }
+    if (typeof loadHlsJs !== 'function') { bgLog('no-loadHlsJs'); fail(); return; }
     loadHlsJs().then(function (Hls) {
-      if (revealed || !__alBgUrl) return;
+      try { bgLog('hls-resolved', typeof Hls + '/events=' + (Hls && Hls.Events ? (!!Hls.Events.ERROR) : 'none') + '/support=' + (Hls && Hls.isSupported ? Hls.isSupported() : '?')); } catch(e3){}
+      if (revealed || !__alBgUrl) { try { bgLog('hls-abort', 'revealed=' + revealed + '/url=' + (!!__alBgUrl)); } catch(e3){} return; }
       if (!Hls || !Hls.isSupported()) {
         if (useNative) { v.src = url; try { v.play().catch(function () {}); } catch (e) {} } else { fail(); }
         return;
@@ -7631,8 +7632,11 @@ function alBgMountVideo(url) {
           if (data && data.fatal) fail();
         });
         __alBgHls.on(Hls.Events.MANIFEST_PARSED, function () { bgLog('manifest'); });
+        try { bgLog('hls-created'); } catch(e3){}
         __alBgHls.loadSource(url);
+        try { bgLog('hls-loadSource'); } catch(e3){}
         __alBgHls.attachMedia(v);
+        try { bgLog('hls-attach'); } catch(e3){}
         __alBgHls.on(Hls.Events.MANIFEST_PARSED, function () { try { v.play().catch(function () {}); } catch (e) {} });
       } catch (e) { fail(); }
     }).catch(fail);
@@ -7696,7 +7700,7 @@ function alCoverMountVideo(url) {
     } catch (e) {}
   };
   ['loadedmetadata', 'canplay', 'playing', 'error', 'stalled', 'suspend'].forEach(function (ev) {
-    v.addEventListener(ev, function () { cvLog(ev, v.error ? String(v.error.code || '') : (v.readyState + '')); });
+    v.addEventListener(ev, function () { cvLog(ev, v.error ? (String(v.error.code || '') + ':' + String(v.error.message || '').slice(0, 120)) : (v.readyState + '')); });
   });
   cvLog('mount', url.slice(0, 80));
   setTimeout(function () { if (!revealed) fail(); }, 9000);
@@ -7704,9 +7708,10 @@ function alCoverMountVideo(url) {
   const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
   const useNative = nativeHls && nativeHls !== 'no';
   if (/\.m3u8/i.test(url) && !useNative) {
-    if (typeof loadHlsJs !== 'function') { fail(); return; }
+    if (typeof loadHlsJs !== 'function') { cvLog('no-loadHlsJs'); fail(); return; }
     loadHlsJs().then(function (Hls) {
-      if (revealed || !__alCoverUrl) return;
+      try { cvLog('hls-resolved', typeof Hls + '/events=' + (Hls && Hls.Events ? (!!Hls.Events.ERROR) : 'none') + '/support=' + (Hls && Hls.isSupported ? Hls.isSupported() : '?')); } catch(e3){}
+      if (revealed || !__alCoverUrl) { try { cvLog('hls-abort', 'revealed=' + revealed + '/url=' + (!!__alCoverUrl)); } catch(e3){} return; }
       if (!Hls || !Hls.isSupported()) {
         if (useNative) { v.src = url; try { v.play().catch(function () {}); } catch (e) {} } else { fail(); }
         return;
@@ -7718,8 +7723,11 @@ function alCoverMountVideo(url) {
           if (data && data.fatal) fail();
         });
         __alCoverHls.on(Hls.Events.MANIFEST_PARSED, function () { cvLog('manifest'); });
+        try { cvLog('hls-created'); } catch(e3){}
         __alCoverHls.loadSource(url);
+        try { cvLog('hls-loadSource'); } catch(e3){}
         __alCoverHls.attachMedia(v);
+        try { cvLog('hls-attach'); } catch(e3){}
         __alCoverHls.on(Hls.Events.MANIFEST_PARSED, function () { try { v.play().catch(function () {}); } catch (e) {} });
       } catch (e) { fail(); }
     }).catch(fail);
