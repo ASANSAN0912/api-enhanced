@@ -7424,7 +7424,10 @@ function alBgSongMeta(song) {
     artist: alSongArtist(song),
     album: alSongAlbum(song)
   };
-  if (base.artist || !song || !song.id || typeof requestAPI !== 'function') return Promise.resolve(base);
+  /* 缺歌手 或 缺专辑 → 补查一次歌曲详情（专辑名对搜索准确性影响很大） */
+  if ((base.artist && base.album) || !song || !song.id || typeof requestAPI !== 'function') {
+    return Promise.resolve(base);
+  }
   return requestAPI('/song/detail', { ids: song.id }).then(function (d) {
     const one = (d && d.songs && d.songs[0]) || (d && d.data && d.data.songs && d.data.songs[0]);
     if (!one) return base;
@@ -7479,8 +7482,11 @@ function alBgFetchAnimated(song) {
       t = String(t || '').replace(/\s+/g, ' ').trim();
       if (t && terms.indexOf(t) < 0) terms.push(t);
     };
-    if (meta.album && meta.artist) pushTerm(meta.album + ' ' + meta.artist);
-    if (meta.name && meta.artist) pushTerm(meta.name + ' ' + meta.artist);
+    /* 主歌手：去掉 "A / B" 这种合唱写法，专辑搜索用主歌手更准 */
+    const mainArtist = String(meta.artist || '').split(/[\/&,、]/)[0].trim() || meta.artist;
+    if (meta.album && mainArtist) pushTerm(meta.album + ' ' + mainArtist);
+    if (meta.name && mainArtist) pushTerm(meta.name + ' ' + mainArtist);
+    if (meta.album) pushTerm(meta.album);
     if (meta.name && meta.album) pushTerm(meta.name + ' ' + meta.album);
     if (!terms.length) pushTerm(meta.name || meta.album || '');
     if (!terms.length) return '';
