@@ -7455,9 +7455,19 @@ function alBgMatchApple(meta, data) {
 
 function alBgFetchAnimated(song) {
   return alBgSongMeta(song || {}).then(function (meta) {
-    const term = [meta.name, meta.artist].filter(Boolean).join(' ').trim() || meta.name;
-    if (!term) return '';
-    const key = String((song && song.id) || '') + '|' + term + '|' + (meta.album || '');
+    /* 依次尝试多种搜索词：专辑+歌手最准，其次歌名+歌手，再歌名+专辑 */
+    const terms = [];
+    const pushTerm = function (t) {
+      t = String(t || '').replace(/\s+/g, ' ').trim();
+      if (t && terms.indexOf(t) < 0) terms.push(t);
+    };
+    if (meta.album && meta.artist) pushTerm(meta.album + ' ' + meta.artist);
+    if (meta.name && meta.artist) pushTerm(meta.name + ' ' + meta.artist);
+    if (meta.name && meta.album) pushTerm(meta.name + ' ' + meta.album);
+    if (!terms.length) pushTerm(meta.name || meta.album || '');
+    if (!terms.length) return '';
+
+    const key = String((song && song.id) || '') + '|' + terms.join('|') + '|' + (meta.artist || '');
     if (__alBgCache[key] !== undefined) return __alBgCache[key];
 
     let base = '';
@@ -7470,29 +7480,37 @@ function alBgFetchAnimated(song) {
         __alBgCache[key] = url || '';
         resolve(url || '');
       };
-      const timer = setTimeout(function () { finish(''); }, 12000);
-      const handle = function (d) {
-        const data = (d && (d.data || d)) || {};
-        /* 关键：先校验匹配，再决定是否播放动态封面 */
-        if (!alBgMatchApple(meta, data)) { clearTimeout(timer); finish(''); return true; }
-        const media = data.animated || data.video || '';
-        if (media && /\.(mp4|m3u8)(\?|$)/i.test(media)) { clearTimeout(timer); finish(media); return true; }
-        return false;
-      };
-      const params = { apple_artwork: 1, sf: 'auto', term: term };
-      /* 注意：不要再传网易云歌曲 id，那会被后端当成 Apple 专辑 id 去查，必然查错 */
-      const viaApi = function () {
-        if (typeof requestAPI !== 'function') return false;
-        requestAPI('/search', params, { retry: 0 }).then(function (d) { if (!handle(d)) finish(''); })
-          .catch(function () { finish(''); });
-        return true;
-      };
-      if (!viaApi() && base) {
+      const timer = setTimeout(function () { finish(''); }, 15000);
+
+      const requestTerm = function (term, cb) {
+        const params = { apple_artwork: 1, sf: 'auto', term: term };
+        /* 注意：不要传网易云歌曲 id（网易云 id ≠ Apple 专辑 id） */
+        if (typeof requestAPI === 'function') {
+          requestAPI('/search', params, { retry: 0 }).then(function (d) { cb(d); }).catch(function () { cb(null); });
+          return;
+        }
+        if (!base) { cb(null); return; }
         fetch(base + '/search?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto')
           .then(function (r) { return r.json(); })
-          .then(function (d) { if (!handle(d)) finish(''); })
-          .catch(function () { finish(''); });
-      } else if (!base) { finish(''); }
+          .then(function (d) { cb(d); })
+          .catch(function () { cb(null); });
+      };
+
+      const tryTerm = function (i) {
+        if (done) return;
+        if (i >= terms.length) { clearTimeout(timer); finish(''); return; }
+        requestTerm(terms[i], function (d) {
+          if (done) return;
+          const data = (d && (d.data || d)) || {};
+          /* 校验是不是这首歌的专辑；不匹配就试下一组搜索词 */
+          if (alBgMatchApple(meta, data)) {
+            const media = data.animated || data.video || '';
+            if (media && /\.(mp4|m3u8)(\?|$)/i.test(media)) { clearTimeout(timer); finish(media); return; }
+          }
+          tryTerm(i + 1);
+        });
+      };
+      tryTerm(0);
     });
   });
 }
@@ -10750,8 +10768,21 @@ function dvHPlacement(d) {
 }
 
 /* 收起 / 展开歌单：舞台宽度变化 + 重新排布（可能切换方向） */
+window.__dvListLog = window.__dvListLog || [];
+window.__dvListBlocked = window.__dvListBlocked || [];
+
 function dvSetList(open) {
   open = !!open;
+  try {
+    window.__dvListLog.push({
+      t: Date.now(),
+      want: open,
+      allowed: open ? !!window.__dvAllowListOpen : true,
+      dvList: (typeof DV_LIST !== 'undefined') ? DV_LIST : null,
+      stack: String(new Error().stack || '').split('\n').slice(1, 6).join(' | ').slice(0, 400)
+    });
+    if (window.__dvListLog.length > 12) window.__dvListLog.shift();
+  } catch (e) {}
   /* 硬锁：只允许用户点右侧箭头展开；其它代码路径想展开一律忽略 */
   if (open && !window.__dvAllowListOpen) {
     try {
