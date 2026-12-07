@@ -7580,30 +7580,51 @@ function alBgMountVideo(url) {
   const v = document.getElementById('alBgVideo');
   if (!v) return;
   if (!url) { alBgDestroyVideo(); alBgSetVideoVisible(false); return; }
-  if (url === __alBgUrl) { alBgSetVideoVisible(true); try { v.play(); } catch (e) {} return; }
+  if (url === __alBgUrl) { try { v.play().catch(function () {}); } catch (e) {} return; }
+
   alBgDestroyVideo();
   __alBgUrl = url;
+  /* 先保持静态背景可见，只有真正出画面后才切到视频 */
+  alBgSetVideoVisible(false);
+
+  let revealed = false;
+  const reveal = function () {
+    if (revealed) return;
+    revealed = true;
+    alBgSetVideoVisible(true);
+  };
+  const fail = function () {
+    if (revealed) return;
+    try { if (__alBgHls) { __alBgHls.destroy(); __alBgHls = null; } } catch (e) {}
+    try { v.removeAttribute('src'); v.load(); } catch (e) {}
+    alBgSetVideoVisible(false);
+  };
+  v.onplaying = reveal;
+  setTimeout(function () { if (!revealed) fail(); }, 9000);
+
   const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
   const useNative = nativeHls && nativeHls !== 'no';
   if (/\.m3u8/i.test(url) && !useNative) {
-    if (typeof loadHlsJs !== 'function') { alBgSetVideoVisible(false); return; }
+    if (typeof loadHlsJs !== 'function') { fail(); return; }
     loadHlsJs().then(function (Hls) {
-      if (!Hls || !Hls.isSupported()) { if (useNative) { v.src = url; v.play().catch(function () {}); alBgSetVideoVisible(true); } return; }
+      if (revealed || !__alBgUrl) return;
+      if (!Hls || !Hls.isSupported()) {
+        if (useNative) { v.src = url; try { v.play().catch(function () {}); } catch (e) {} } else { fail(); }
+        return;
+      }
       try {
         __alBgHls = new Hls({ maxBufferLength: 8, capLevelToPlayerSize: true });
+        __alBgHls.on(Hls.Events.ERROR, function (_e, data) { if (data && data.fatal) fail(); });
         __alBgHls.loadSource(url);
         __alBgHls.attachMedia(v);
-        __alBgHls.on(Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () {}); });
-        alBgSetVideoVisible(true);
-      } catch (e) { alBgSetVideoVisible(false); }
-    }).catch(function () { alBgSetVideoVisible(false); });
+        __alBgHls.on(Hls.Events.MANIFEST_PARSED, function () { try { v.play().catch(function () {}); } catch (e) {} });
+      } catch (e) { fail(); }
+    }).catch(fail);
   } else {
     v.src = url;
-    alBgSetVideoVisible(true);
     try { v.play().catch(function () {}); } catch (e) {}
   }
 }
-
 
 let __alCoverHls = null;
 let __alCoverUrl = '';
@@ -7631,26 +7652,48 @@ function alCoverMountVideo(url) {
   const v = document.getElementById('alCoverVideo');
   if (!v) return;
   if (!url) { alCoverDestroyVideo(); return; }
-  if (url === __alCoverUrl) { alCoverSetVideoVisible(true); try { v.play().catch(function () {}); } catch (e) {} return; }
+  if (url === __alCoverUrl) { try { v.play().catch(function () {}); } catch (e) {} return; }
+
   alCoverDestroyVideo();
   __alCoverUrl = url;
+  /* 先显示静态封面，只有真正出画面后才切换 */
+  alCoverSetVideoVisible(false);
+
+  let revealed = false;
+  const reveal = function () {
+    if (revealed) return;
+    revealed = true;
+    alCoverSetVideoVisible(true);
+  };
+  const fail = function () {
+    if (revealed) return;
+    try { if (__alCoverHls) { __alCoverHls.destroy(); __alCoverHls = null; } } catch (e) {}
+    try { v.removeAttribute('src'); v.load(); } catch (e) {}
+    alCoverSetVideoVisible(false);
+  };
+  v.onplaying = reveal;
+  setTimeout(function () { if (!revealed) fail(); }, 9000);
+
   const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
   const useNative = nativeHls && nativeHls !== 'no';
   if (/\.m3u8/i.test(url) && !useNative) {
-    if (typeof loadHlsJs !== 'function') return;
+    if (typeof loadHlsJs !== 'function') { fail(); return; }
     loadHlsJs().then(function (Hls) {
-      if (!Hls || !Hls.isSupported()) { if (useNative) { v.src = url; alCoverSetVideoVisible(true); try { v.play().catch(function () {}); } catch (e) {} } return; }
+      if (revealed || !__alCoverUrl) return;
+      if (!Hls || !Hls.isSupported()) {
+        if (useNative) { v.src = url; try { v.play().catch(function () {}); } catch (e) {} } else { fail(); }
+        return;
+      }
       try {
         __alCoverHls = new Hls({ maxBufferLength: 8, capLevelToPlayerSize: true });
+        __alCoverHls.on(Hls.Events.ERROR, function (_e, data) { if (data && data.fatal) fail(); });
         __alCoverHls.loadSource(url);
         __alCoverHls.attachMedia(v);
         __alCoverHls.on(Hls.Events.MANIFEST_PARSED, function () { try { v.play().catch(function () {}); } catch (e) {} });
-        alCoverSetVideoVisible(true);
-      } catch (e) { alCoverSetVideoVisible(false); }
-    }).catch(function () { alCoverSetVideoVisible(false); });
+      } catch (e) { fail(); }
+    }).catch(fail);
   } else {
     v.src = url;
-    alCoverSetVideoVisible(true);
     try { v.play().catch(function () {}); } catch (e) {}
   }
 }
