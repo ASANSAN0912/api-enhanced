@@ -7474,7 +7474,6 @@ function alBgMatchApple(meta, data) {
 
 function alBgFetchAnimated(song) {
   return alBgSongMeta(song || {}).then(function (meta) {
-    /* 依次尝试多种搜索词：专辑+歌手最准，其次歌名+歌手，再歌名+专辑 */
     const terms = [];
     const pushTerm = function (t) {
       t = String(t || '').replace(/\s+/g, ' ').trim();
@@ -7489,30 +7488,40 @@ function alBgFetchAnimated(song) {
     const key = String((song && song.id) || '') + '|' + terms.join('|') + '|' + (meta.artist || '');
     if (__alBgCache[key] !== undefined) return __alBgCache[key];
 
+    /* 同一首歌并发请求合并（多个刷新触发时只发一次） */
+    window.__alArtInflight = window.__alArtInflight || {};
+    if (window.__alArtInflight[key]) return window.__alArtInflight[key];
+
     let base = '';
     try { base = (typeof appleArtApiBase === 'function') ? appleArtApiBase() : ((typeof API_BASE !== 'undefined') ? API_BASE : ''); } catch (e) {}
 
-    return new Promise(function (resolve) {
+    const p = new Promise(function (resolve) {
       let done = false;
       const finish = function (url) {
         if (done) return; done = true;
         __alBgCache[key] = url || '';
         resolve(url || '');
       };
-      const timer = setTimeout(function () { finish(''); }, 15000);
+      const timer = setTimeout(function () { finish(''); }, 18000);
 
+      /* 与浏览器直接访问完全一致：/search?apple_artwork=1&term=...&sf=auto
+         不带 timestamp / randomCNIP，避免苹果侧按 CN 出口限流或抓取失败 */
       const requestTerm = function (term, cb) {
-        const params = { apple_artwork: 1, sf: 'auto', term: term };
-        /* 注意：不要传网易云歌曲 id（网易云 id ≠ Apple 专辑 id） */
-        if (typeof requestAPI === 'function') {
-          requestAPI('/search', params, { retry: 0 }).then(function (d) { cb(d); }).catch(function () { cb(null); });
-          return;
-        }
-        if (!base) { cb(null); return; }
-        fetch(base + '/search?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto')
-          .then(function (r) { return r.json(); })
-          .then(function (d) { cb(d); })
-          .catch(function () { cb(null); });
+        let replied = false;
+        const reply = function (d) { if (replied) return; replied = true; cb(d); };
+        const viaApi = function () {
+          if (typeof requestAPI !== 'function') { reply(null); return; }
+          requestAPI('/search', { apple_artwork: 1, sf: 'auto', term: term }, { retry: 0 })
+            .then(function (d) { reply(d); })
+            .catch(function () { reply(null); });
+        };
+        if (!base) { viaApi(); return; }
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const t = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
+        fetch(base + '/search?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto', ctrl ? { signal: ctrl.signal } : {})
+          .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+          .then(function (d) { if (t) clearTimeout(t); reply(d); })
+          .catch(function () { if (t) clearTimeout(t); viaApi(); });
       };
 
       const tryTerm = function (i) {
@@ -7533,7 +7542,6 @@ function alBgFetchAnimated(song) {
             });
             if (window.__alArtDebug.length > 12) window.__alArtDebug.shift();
           } catch (e) {}
-          /* 校验是不是这首歌的专辑；不匹配就试下一组搜索词 */
           if (alBgMatchApple(meta, data)) {
             const media = data.animated || data.video || '';
             if (media && /\.(mp4|m3u8)(\?|$)/i.test(media)) { clearTimeout(timer); finish(media); return; }
@@ -7543,6 +7551,11 @@ function alBgFetchAnimated(song) {
       };
       tryTerm(0);
     });
+
+    window.__alArtInflight[key] = p;
+    p.then(function () { try { delete window.__alArtInflight[key]; } catch (e) {} },
+           function () { try { delete window.__alArtInflight[key]; } catch (e) {} });
+    return p;
   });
 }
 
@@ -7841,10 +7854,11 @@ function alRefreshForSong(force) {
     try { alSync(); } catch (e) {}
     return;
   }
+  const songChanged = (id !== __alShownSongId);
   __alShownSongId = id;
   __alActive = -99;
   try { alRenderLyrics(); } catch (e) {}
-  try { __alBgSongKey = ''; } catch (e) {}   /* 强制重新查询动态封面 */
+  if (songChanged || force) { try { __alBgSongKey = ''; } catch (e) {} }
   try { alBgSync(song); } catch (e) {}
   try { alSync(); } catch (e) {}
   try { alStartFillLoop(); } catch (e) {}
