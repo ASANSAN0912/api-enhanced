@@ -2616,6 +2616,133 @@ body.bv-disc-embedded #discView{
   @media (max-height:560px){
     #alLayoutToggle{ bottom:68px !important; }
   }
+
+  /* ===== 两套 Apple/翻译按钮 ===== */
+  /* A. 普通页面：嵌在底栏右侧 */
+  #alBarGroup{
+    display:flex; align-items:center; gap:8px; margin-left:6px; flex:0 0 auto;
+  }
+  #alBarGroup #alBarTransBtn{
+    padding:3px 8px; border-radius:999px; cursor:pointer;
+    border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.10);
+    color:#e9f0fb; font-size:11px; line-height:1.4; font-family:inherit;
+  }
+  #alBarGroup #alBarTransBtn:hover{ background:rgba(255,255,255,.20); }
+  #alBarGroup #alBarTransBtn.on{ background:#2f7cf6; border-color:#2f7cf6; color:#fff; }
+  .al-bar-apple{
+    display:flex; align-items:center; gap:6px; cursor:pointer;
+    color:#e9f0fb; font-size:12px; user-select:none;
+  }
+  /* B. Apple 布局页：右下角悬浮（只在 Apple 布局时出现） */
+  #alLayoutToggle{
+    display:none;
+    position:fixed; right:16px !important; bottom:18px !important; z-index:60;
+    align-items:center; gap:8px; padding:6px 10px 6px 12px; border-radius:999px;
+    background:rgba(14,18,26,.55); border:1px solid rgba(255,255,255,.14);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    color:#dfe7f5; font-size:12px; user-select:none; cursor:pointer;
+  }
+  body.al-on #alLayoutToggle{ display:flex !important; }
+  /* 窄窗口：底栏内嵌组只保留开关 + 译，隐藏 Apple 文字 */
+  @media (max-width:980px){
+    #alBarGroup .al-bar-lbl{ display:none; }
+    #alBarGroup{ gap:6px; }
+    #bbPanel .bb-row{ gap:clamp(6px, .9vw, 12px) !important; }
+  }
+
+  /* ===== Apple 页封面模糊背景 + 按钮位置 ===== */
+  body.al-on #c{ visibility:hidden !important; }
+  body.al-on #alBg{ display:block !important; }
+  body.al-on #alView{ background:transparent !important; }
+  /* 封面模糊层：更亮更彩，不要黑底 */
+  body.al-on #alBg{ background:#1a2440 !important; }
+  body.al-on #alBg img{
+    filter:blur(90px) saturate(1.7) brightness(1.05) !important;
+    transform:scale(1.35) !important;
+  }
+  body.al-on #alBg::after{
+    background:linear-gradient(160deg, rgba(10,16,34,.18) 0%, rgba(8,14,30,.30) 60%, rgba(6,10,24,.46) 100%) !important;
+  }
+  /* 按钮组位置：右上角，与顶部下拉箭头同一行（不压歌词） */
+  body.al-on #alLayoutToggle{
+    right:18px !important;
+    top:14px !important;
+    bottom:auto !important;
+  }
+
+  /* ===== Apple 页按钮回到右下角 ===== */
+  body.al-on #alLayoutToggle{
+    right:16px !important;
+    bottom:18px !important;
+    top:auto !important;
+  }
+
+  /* ===== Apple 真实背景结构（底色 + 45% 压暗） ===== */
+  body.al-on #alBg{
+    background:#878787 !important;   /* 等价 --nowPlayingBackdropBG */
+  }
+  /* 极限模糊 → 退化成封面平均色（等效 Apple 取主色） */
+  body.al-on #alBg img{
+    filter:blur(240px) saturate(1.08) brightness(1) !important;
+    transform:scale(1.5) !important;
+  }
+  /* 等价 Apple 的 div.backdrop: rgba(0,0,0,.45) */
+  body.al-on #alBg::after{
+    background:rgba(0,0,0,.45) !important;
+  }
+
+  /* ===== Apple 布局页动态背景视频 ===== */
+  #alBgVideo{
+    position:absolute; inset:-12%;
+    width:124%; height:124%;
+    object-fit:cover;
+    filter:blur(120px) saturate(1.2) brightness(.62) !important;
+    transform:scale(1.12);
+    opacity:0;
+    transition:opacity .8s ease;
+    pointer-events:none;
+    z-index:0;
+  }
+  #alBg img{ transition:opacity .6s ease; }
+
+  /* ===== 模糊色块缓慢位移（apple 那种流动感） ===== */
+  @keyframes alBgDrift {
+    0%   { transform:scale(1.28) translate3d(-2.2%, -1.4%, 0); }
+    25%  { transform:scale(1.34) translate3d( 2.4%, -2.2%, 0); }
+    50%  { transform:scale(1.30) translate3d( 3.2%,  2.0%, 0); }
+    75%  { transform:scale(1.36) translate3d(-1.6%,  2.8%, 0); }
+    100% { transform:scale(1.28) translate3d(-2.2%, -1.4%, 0); }
+  }
+  /* 动态封面层：糊到只剩色块，再让它缓慢漂移 */
+  body.al-on #alBgVideo{
+    filter:blur(200px) saturate(1.25) brightness(.72) !important;
+    transform:scale(1.28);
+    animation:alBgDrift 80s ease-in-out infinite;
+    will-change:transform;
+  }
+  /* 静态封面层也带一点极慢的呼吸位移（没有动态封面时不播放视频，只有颜色在动） */
+  body.al-on #alBg img{
+    filter:blur(180px) saturate(1.15) brightness(.95) !important;
+    animation:alBgDrift 110s ease-in-out infinite;
+    will-change:transform;
+  }
+
+  /* ===== Apple 布局页封面（高清 + 动态封面） ===== */
+  #alCoverWrap{
+    position:relative; width:100% !important; aspect-ratio:1/1;
+    border-radius:6px; overflow:hidden;
+    background:rgba(255,255,255,.08);
+    box-shadow:0 12px 34px rgba(0,0,0,.38);
+    flex:0 0 auto;
+  }
+  #alCoverWrap #alCover, #alCoverWrap #alCoverVideo{
+    position:absolute; inset:0; width:100% !important; height:100% !important;
+    object-fit:cover !important; display:block; border-radius:0 !important; box-shadow:none !important;
+  }
+  #alCoverWrap #alCoverVideo{
+    opacity:0; transition:opacity .5s ease; pointer-events:none; z-index:1;
+  }
+  #alCoverWrap #alCover{ opacity:1; transition:opacity .5s ease; }
 </style>
 
 </head>
@@ -3141,6 +3268,13 @@ body.bv-disc-embedded #discView{
     <button class="bar-btn" id="nextBtn" title="下一首" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
     <button class="bar-btn bar-mode" id="modeBtn" title="列表循环" aria-label="切换播放模式"></button>
     <span class="song-time">0:00 / 0:00</span>
+    <span id="alBarGroup">
+      <button id="alBarTransBtn" type="button" title="开启 / 关闭歌词翻译">译</button>
+      <label class="al-bar-apple" title="切换 Apple 歌词布局">
+        <span class="al-bar-lbl">Apple</span>
+        <span class="al-ts"><input type="checkbox" id="alBarSwitch"><i></i></span>
+      </label>
+    </span>
     <input type="checkbox" id="lyricToggle" checked hidden>
     </div>
   </div>
@@ -6992,13 +7126,13 @@ function alBuild() {
   const v = document.createElement('div');
   v.id = 'alView';
   v.innerHTML = [
-    '<div id="alBg"><img alt=""></div>',
+    '<div id="alBg"><img alt=""><video id="alBgVideo" muted loop playsinline preload="none"></video></div>',
     '<button id="alBigBtn" type="button" aria-label="调出大视口" title="调出大视口">' +
       '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
     '</button>',
     '<div id="alInner">',
       '<div id="alLeft">',
-        '<img id="alCover" alt="">',
+        '<div id="alCoverWrap"><img id="alCover" alt=""><video id="alCoverVideo" muted loop playsinline preload="none"></video></div>',
         '<div id="alMeta"><div id="alTitle">未播放</div><div id="alSub">—</div></div>',
         '<div id="alProgWrap"><div id="alProg"><div id="alProgFill"></div><div id="alProgDot"></div></div>',
           '<div id="alTimes"><span id="alCur">0:00</span><span id="alDur">0:00</span></div></div>',
@@ -7083,13 +7217,174 @@ function alRenderLyrics() {
   }
 }
 
+
+/* ===== Apple 布局页动态背景（有动态封面才播放） ===== */
+let __alBgSongKey = '';
+let __alBgCache = {};
+let __alBgHls = null;
+let __alBgUrl = '';
+
+function alBgSetVideoVisible(on) {
+  const v = document.getElementById('alBgVideo');
+  const img = document.querySelector('#alBg img');
+  if (v) v.style.opacity = on ? '1' : '0';
+  if (img) img.style.opacity = on ? '0' : '1';
+}
+
+function alBgFetchAnimated(song) {
+  const key = song ? (String(song.id || '') + '|' + (song.name || '') + '|' + (song.artist || '')) : '';
+  if (key && __alBgCache[key] !== undefined) return Promise.resolve(__alBgCache[key]);
+  const term = song ? [song.name, String(song.artist || '').split(' / ')[0]].filter(Boolean).join(' ').trim() : '';
+  const id = song ? String(song.id || '') : '';
+  if (!term && !id) return Promise.resolve('');
+  let base = '';
+  try { base = (typeof appleArtApiBase === 'function') ? appleArtApiBase() : ((typeof API_BASE !== 'undefined') ? API_BASE : ''); } catch (e) {}
+  return new Promise(function (resolve) {
+    let done = false;
+    const finish = function (url) {
+      if (done) return; done = true;
+      if (key) __alBgCache[key] = url || '';
+      resolve(url || '');
+    };
+    const timer = setTimeout(function () { finish(''); }, 12000);
+    const handle = function (d) {
+      const data = (d && (d.data || d)) || {};
+      const media = data.animated || data.video || '';
+      if (media && /\.(mp4|m3u8)(\?|$)/i.test(media)) { clearTimeout(timer); finish(media); return true; }
+      return false;
+    };
+    const params = { apple_artwork: 1, sf: 'auto' };
+    if (term) params.term = term;
+    if (id) params.id = id;
+    if (typeof requestAPI === 'function') {
+      requestAPI('/search', params, { retry: 0 }).then(function (d) { if (!handle(d)) finish(''); })
+        .catch(function () { finish(''); });
+    } else if (base && term) {
+      fetch(base + '/search?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto')
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!handle(d)) finish(''); })
+        .catch(function () { finish(''); });
+    } else { finish(''); }
+  });
+}
+
+function alBgDestroyVideo() {
+  if (__alBgHls) { try { __alBgHls.destroy(); } catch (e) {} __alBgHls = null; }
+  const v = document.getElementById('alBgVideo');
+  if (v) {
+    try { v.pause(); } catch (e) {}
+    try { v.removeAttribute('src'); v.load(); } catch (e) {}
+    v.style.opacity = '0';
+  }
+  __alBgUrl = '';
+}
+
+function alBgMountVideo(url) {
+  const v = document.getElementById('alBgVideo');
+  if (!v) return;
+  if (!url) { alBgDestroyVideo(); alBgSetVideoVisible(false); return; }
+  if (url === __alBgUrl) { alBgSetVideoVisible(true); try { v.play(); } catch (e) {} return; }
+  alBgDestroyVideo();
+  __alBgUrl = url;
+  const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
+  const useNative = nativeHls && nativeHls !== 'no';
+  if (/\.m3u8/i.test(url) && !useNative) {
+    if (typeof loadHlsJs !== 'function') { alBgSetVideoVisible(false); return; }
+    loadHlsJs().then(function (Hls) {
+      if (!Hls || !Hls.isSupported()) { if (useNative) { v.src = url; v.play().catch(function () {}); alBgSetVideoVisible(true); } return; }
+      try {
+        __alBgHls = new Hls({ maxBufferLength: 8, capLevelToPlayerSize: true });
+        __alBgHls.loadSource(url);
+        __alBgHls.attachMedia(v);
+        __alBgHls.on(Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function () {}); });
+        alBgSetVideoVisible(true);
+      } catch (e) { alBgSetVideoVisible(false); }
+    }).catch(function () { alBgSetVideoVisible(false); });
+  } else {
+    v.src = url;
+    alBgSetVideoVisible(true);
+    try { v.play().catch(function () {}); } catch (e) {}
+  }
+}
+
+
+let __alCoverHls = null;
+let __alCoverUrl = '';
+
+function alCoverSetVideoVisible(on) {
+  const v = document.getElementById('alCoverVideo');
+  const img = document.getElementById('alCover');
+  if (v) v.style.opacity = on ? '1' : '0';
+  if (img) img.style.opacity = on ? '0' : '1';
+}
+
+function alCoverDestroyVideo() {
+  if (__alCoverHls) { try { __alCoverHls.destroy(); } catch (e) {} __alCoverHls = null; }
+  const v = document.getElementById('alCoverVideo');
+  if (v) {
+    try { v.pause(); } catch (e) {}
+    try { v.removeAttribute('src'); v.load(); } catch (e) {}
+    v.style.opacity = '0';
+  }
+  __alCoverUrl = '';
+  alCoverSetVideoVisible(false);
+}
+
+function alCoverMountVideo(url) {
+  const v = document.getElementById('alCoverVideo');
+  if (!v) return;
+  if (!url) { alCoverDestroyVideo(); return; }
+  if (url === __alCoverUrl) { alCoverSetVideoVisible(true); try { v.play().catch(function () {}); } catch (e) {} return; }
+  alCoverDestroyVideo();
+  __alCoverUrl = url;
+  const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
+  const useNative = nativeHls && nativeHls !== 'no';
+  if (/\.m3u8/i.test(url) && !useNative) {
+    if (typeof loadHlsJs !== 'function') return;
+    loadHlsJs().then(function (Hls) {
+      if (!Hls || !Hls.isSupported()) { if (useNative) { v.src = url; alCoverSetVideoVisible(true); try { v.play().catch(function () {}); } catch (e) {} } return; }
+      try {
+        __alCoverHls = new Hls({ maxBufferLength: 8, capLevelToPlayerSize: true });
+        __alCoverHls.loadSource(url);
+        __alCoverHls.attachMedia(v);
+        __alCoverHls.on(Hls.Events.MANIFEST_PARSED, function () { try { v.play().catch(function () {}); } catch (e) {} });
+        alCoverSetVideoVisible(true);
+      } catch (e) { alCoverSetVideoVisible(false); }
+    }).catch(function () { alCoverSetVideoVisible(false); });
+  } else {
+    v.src = url;
+    alCoverSetVideoVisible(true);
+    try { v.play().catch(function () {}); } catch (e) {}
+  }
+}
+
+function alBgSync(song) {
+  const key = song ? String(song.id || '') : '';
+  if (key === __alBgSongKey) return;
+  __alBgSongKey = key;
+  if (!song) { alBgDestroyVideo(); alBgSetVideoVisible(false); return; }
+  alBgSetVideoVisible(false);
+  alBgFetchAnimated(song).then(function (url) {
+    if (!document.body.classList.contains('al-on')) return;      /* 已退出 Apple 布局 */
+    if (String((currentSong && currentSong.id) || '') !== key) return;  /* 已切歌 */
+    if (url) { alBgMountVideo(url); alCoverMountVideo(url); }
+    else { alBgDestroyVideo(); alCoverDestroyVideo(); }
+  }).catch(function () {});
+}
+
 function alSync() {
   if (!alEl('alView') || !alEl('alView').classList.contains('show')) return;
   const song = (typeof currentSong !== 'undefined') ? currentSong : null;
   const cov = alEl('alCover'), bgImg = document.querySelector('#alBg img');
-  const cover = (song && song.cover) || '';
+  let cover = (song && (song.cover || song._cover)) || '';
+  /* Apple 布局里封面显示很大，必须换成高清方图（默认 300y300 会明显发糊） */
+  if (cover && /^(https?:)?\/\//.test(cover)) {
+    if (/([?&])param=[^&]*/.test(cover)) cover = cover.replace(/([?&])param=[^&]*/, '$1param=1000y1000');
+    else cover = cover + (cover.indexOf('?') >= 0 ? '&' : '?') + 'param=1000y1000';
+  }
   if (cov && cover && cov.getAttribute('src') !== cover) cov.src = cover;
   if (bgImg && cover && bgImg.getAttribute('src') !== cover) bgImg.src = cover;
+  try { alBgSync(song); } catch (e) {}
   alEl('alTitle').textContent = song ? (song.name || '未知歌曲') : '未播放';
   alEl('alSub').textContent = song ? (song.artist || '未知歌手') : '—';
 
@@ -7163,10 +7458,13 @@ function alClose() {
   if (v) v.classList.remove('show');
   if (__alTimer) { clearInterval(__alTimer); __alTimer = null; }
   document.body.classList.remove('al-on');
+  try { alBgDestroyVideo(); alBgSetVideoVisible(false); __alBgSongKey = ''; } catch (e) {}
+  try { alCoverDestroyVideo(); } catch (e) {}
   try {
     localStorage.setItem('ncm_apple_lyric', '0');
     const cb = document.getElementById('appleLyric'); if (cb) cb.checked = false;
     const sw = document.getElementById('alLayoutSwitch'); if (sw) sw.checked = false;
+    const bsw = document.getElementById('alBarSwitch'); if (bsw) bsw.checked = false;
   } catch (e) {}
 }
 window.addEventListener('keydown', function (e) {
@@ -7216,6 +7514,8 @@ function setAppleLyric(on) {
   if (cb) cb.checked = on;
   const sw = $('alLayoutSwitch');
   if (sw) sw.checked = on;
+  const bsw = $('alBarSwitch');
+  if (bsw) bsw.checked = on;
   try { savePresets(); } catch (e) {}
 }
 (function initAppleLyric() {
@@ -7227,31 +7527,43 @@ function setAppleLyric(on) {
     cb.addEventListener('change', function () { setAppleLyric(cb.checked); });
   }
   function syncTransBtn() {
-    const b = document.getElementById('alTransBtn');
-    if (!b) return;
     const hidden = document.body.classList.contains('hide-translation');
-    b.classList.toggle('on', !hidden);
-    b.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+    const b = document.getElementById('alTransBtn');
+    if (b) {
+      b.classList.toggle('on', !hidden);
+      b.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+    }
+    const bb = document.getElementById('alBarTransBtn');
+    if (bb) {
+      bb.classList.toggle('on', !hidden);
+      bb.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+    }
+  }
+  function toggleTranslation() {
+    const hidden = !document.body.classList.contains('hide-translation');
+    document.body.classList.toggle('hide-translation', hidden);
+    const cb = document.getElementById('showTranslation');
+    if (cb) cb.checked = !hidden;
+    syncTransBtn();
+    try { savePresets(); } catch (err) {}
   }
   function bindTransBtn() {
     const b = document.getElementById('alTransBtn');
-    if (!b) return;
+    if (b) b.addEventListener('click', function (e) { e.stopPropagation(); toggleTranslation(); });
+    const bb = document.getElementById('alBarTransBtn');
+    if (bb) bb.addEventListener('click', function (e) { e.stopPropagation(); toggleTranslation(); });
     syncTransBtn();
-    b.addEventListener('click', function (e) {
-      e.stopPropagation();
-      const hidden = !document.body.classList.contains('hide-translation');
-      document.body.classList.toggle('hide-translation', hidden);
-      const cb = document.getElementById('showTranslation');
-      if (cb) cb.checked = !hidden;
-      syncTransBtn();
-      try { savePresets(); } catch (err) {}
-    });
   }
   function bindAppleLayoutSwitch() {
     const sw = document.getElementById('alLayoutSwitch');
     if (sw) {
       sw.checked = document.body.classList.contains('al-on');
       sw.addEventListener('change', function () { setAppleLyric(sw.checked); });
+    }
+    const bsw = document.getElementById('alBarSwitch');
+    if (bsw) {
+      bsw.checked = document.body.classList.contains('al-on');
+      bsw.addEventListener('change', function () { setAppleLyric(bsw.checked); });
     }
     const toggleWrap = document.getElementById('alLayoutToggle');
     if (toggleWrap) toggleWrap.addEventListener('click', function (e) {
