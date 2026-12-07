@@ -2019,6 +2019,8 @@ body.bv-disc-embedded #bigView .bv-album,
 body.bv-disc-embedded #bigView .bv-list,
 body.bv-disc-embedded #bigView .bv-settings,
 body.bv-disc-embedded #bigView .bv-topbar{ display:none !important; }
+/* 嵌入 3D 时连大视口顶栏一起隐藏：3D 页面独占整个内容区，舞台垂直居中才准 */
+body.bv-disc-embedded #bigView > .bv-head{ display:none !important; }
 body.bv-disc-embedded #discView{
     position:fixed !important;
     inset:auto !important;
@@ -2803,11 +2805,31 @@ body.bv-disc-embedded #discView{
 
   /* ===== EXE 3D 选歌顶部处理 ===== */
   body.electron-app.bv-disc-embedded #bigView{ padding-top:0 !important; }
+  /* 3D 舞台不再整体下移（否则缩小窗口时专辑位置会偏下），只给右侧歌单面板留出窗口按钮空间 */
   body.electron-app #discView.in-bv{
+    padding-top:0 !important;
+  }
+  body.electron-app #discView.in-bv .dv-panel{
     padding-top:44px !important;
     box-sizing:border-box !important;
   }
   body.electron-app #bvDiscClose{ top:48px !important; right:16px !important; }
+
+  /* ===== 嵌入 3D 定位修正 ===== */
+  body.bv-disc-embedded #bigView #discView.in-bv{
+    position:absolute !important;
+    inset:0 !important;
+    width:auto !important; height:auto !important;
+    max-width:100% !important; max-height:100% !important;
+    border-radius:0 !important;
+    z-index:5 !important;
+  }
+
+  /* ===== 3D 选歌全高修正 ===== */
+  body.disc-mode #bottomBar,
+  body.bv-disc-embedded #bottomBar{ display:none !important; }
+  body.disc-mode #bigView .bv-foot,
+  body.bv-disc-embedded #bigView .bv-foot{ display:none !important; }
 </style>
 
 </head>
@@ -10287,7 +10309,10 @@ function bvOpenDiscEmbedded() {
   }
   const bv = document.getElementById('bigView');
   if (bv) {
-    bv.style.setProperty('display', 'block', 'important');
+    /* 保持 flex 布局，否则 bv-body/bv-main 会失去高度约束，缩小窗口时 3D 舞台算错高度（偏下） */
+    bv.style.setProperty('display', 'flex', 'important');
+    bv.style.setProperty('flex-direction', 'column', 'important');
+    bv.style.setProperty('height', '100%', 'important');
     bv.style.setProperty('visibility', 'visible', 'important');
   }
   const v = document.getElementById('discView');
@@ -10325,12 +10350,14 @@ function bvOpenDiscEmbedded() {
       cv.style.setProperty('opacity', '1', 'important');
     }
     const bvv = document.getElementById('bigView');
-    if (bvv) bvv.style.setProperty('display', 'block', 'important');
+    if (bvv) { bvv.style.setProperty('display', 'flex', 'important'); bvv.style.setProperty('flex-direction', 'column', 'important'); bvv.style.setProperty('height', '100%', 'important'); }
   })();
   try { if (typeof dvOpen === 'function') dvOpen(); } catch (e) {}
   /* 保留 disc-mode（smoke/内部逻辑依赖），大视口已用行内 display:block 强制显示 */
   if (bv) {
-    bv.style.setProperty('display', 'block', 'important');
+    bv.style.setProperty('display', 'flex', 'important');
+    bv.style.setProperty('flex-direction', 'column', 'important');
+    bv.style.setProperty('height', '100%', 'important');
     bv.style.setProperty('visibility', 'visible', 'important');
   }
   setTimeout(function () {
@@ -11326,6 +11353,16 @@ function dvStep(delta) {
   DV.index = ((DV.index + delta) % n + n) % n;
   dvRenderSlots(false);
   dvSyncSongHighlight();
+  dvKeepListState();
+}
+
+/* 滚轮切歌 / 重排后，强制回到用户选择的「歌单展开/收起」状态，
+   避免滚动一下右栏歌单又自己弹回来（列表状态切换只能用两侧箭头） */
+function dvKeepListState() {
+  const v = $('discView');
+  if (!v) return;
+  if (typeof DV_LIST !== 'undefined' && !DV_LIST) v.classList.add('list-off');
+  else v.classList.remove('list-off');
 }
 
 /* ---------- 图片保护：禁止拖拽与另存为 ---------- */
@@ -11729,6 +11766,7 @@ function dvWire() {
       if (now - DV.lastWheel < 55) return;
       DV.lastWheel = now;
       dvStep(e.deltaY > 0 ? 1 : -1);
+      try { dvKeepListState(); } catch (err) {}
     }, { passive: false });
 
     stage.addEventListener('click', (e) => {
