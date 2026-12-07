@@ -3370,7 +3370,7 @@ body.bv-disc-embedded #discView{
 
 <script>
 "use strict";
-window.__BUILD = 'QR-v3-20261129';
+window.__BUILD = 'QR-v3-20261129-3dfix';
 if (/[?&]debug=1/.test(location.search)) console.log('[BUILD]', window.__BUILD);
 
 const SMALL_REL = 0.35;
@@ -7367,40 +7367,124 @@ function alBgSetVideoVisible(on) {
   if (img) img.style.opacity = on ? '0' : '1';
 }
 
+function alNormKey(x) {
+  return String(x || '').toLowerCase()
+    .replace(/\(feat\.[^)]*\)|\[feat\.[^\]]*\]/gi, '')
+    .replace(/[^a-z0-9\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]+/g, '');
+}
+
+function alSongArtist(song) {
+  if (!song) return '';
+  if (song.artist) return String(song.artist);
+  if (song.artists && song.artists.length) return song.artists.map(function (a) { return a.name || a; }).join(' ');
+  if (song.ar && song.ar.length) return song.ar.map(function (a) { return a.name || a; }).join(' ');
+  return '';
+}
+
+function alSongAlbum(song) {
+  if (!song) return '';
+  if (song.album) return String(song.album);
+  if (song.al && song.al.name) return String(song.al.name);
+  if (song.albumName) return String(song.albumName);
+  return '';
+}
+
+/* 搜索结果里可能只有 ar/al，没有 artist/album 字段：必要时补一次歌曲详情 */
+function alBgSongMeta(song) {
+  const base = {
+    name: (song && (song.name || song.title)) || '',
+    artist: alSongArtist(song),
+    album: alSongAlbum(song)
+  };
+  if (base.artist || !song || !song.id || typeof requestAPI !== 'function') return Promise.resolve(base);
+  return requestAPI('/song/detail', { ids: song.id }).then(function (d) {
+    const one = (d && d.songs && d.songs[0]) || (d && d.data && d.data.songs && d.data.songs[0]);
+    if (!one) return base;
+    return {
+      name: base.name || one.name || '',
+      artist: base.artist || alSongArtist(one),
+      album: base.album || alSongAlbum(one)
+    };
+  }).catch(function () { return base; });
+}
+
+/* 校验 Apple 返回的专辑是否真的是这首歌的（避免翻唱/同名歌曲误配） */
+function alBgMatchApple(meta, data) {
+  const wantArtist = String(meta.artist || '').trim();
+  const gotArtist = String(data.artistName || '').trim();
+  const wantAlbum = String(meta.album || '').trim();
+  const gotAlbum = String(data.collectionName || '').trim();
+
+  const parts = function (str) {
+    return String(str).split(/[\/&,、·;；]+/).map(alNormKey).filter(Boolean);
+  };
+  const similar = function (a, b) {
+    const x = alNormKey(a), y = alNormKey(b);
+    if (!x || !y) return false;
+    return x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0;
+  };
+
+  let artistOk = true;
+  if (wantArtist && gotArtist) {
+    artistOk = false;
+    const wp = parts(wantArtist), gp = parts(gotArtist);
+    for (let i = 0; i < wp.length && !artistOk; i++) {
+      for (let j = 0; j < gp.length; j++) {
+        const a = wp[i], b = gp[j];
+        if (!a || !b) continue;
+        if (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) { artistOk = true; break; }
+      }
+    }
+  }
+
+  /* 专辑名能拿到时必须匹配，避免同歌手不同专辑/翻唱合集误配 */
+  let albumOk = true;
+  if (wantAlbum && gotAlbum) albumOk = similar(wantAlbum, gotAlbum);
+
+  return artistOk && albumOk;
+}
+
 function alBgFetchAnimated(song) {
-  const key = song ? (String(song.id || '') + '|' + (song.name || '') + '|' + (song.artist || '')) : '';
-  if (key && __alBgCache[key] !== undefined) return Promise.resolve(__alBgCache[key]);
-  const term = song ? [song.name, String(song.artist || '').split(' / ')[0]].filter(Boolean).join(' ').trim() : '';
-  const id = song ? String(song.id || '') : '';
-  if (!term && !id) return Promise.resolve('');
-  let base = '';
-  try { base = (typeof appleArtApiBase === 'function') ? appleArtApiBase() : ((typeof API_BASE !== 'undefined') ? API_BASE : ''); } catch (e) {}
-  return new Promise(function (resolve) {
-    let done = false;
-    const finish = function (url) {
-      if (done) return; done = true;
-      if (key) __alBgCache[key] = url || '';
-      resolve(url || '');
-    };
-    const timer = setTimeout(function () { finish(''); }, 12000);
-    const handle = function (d) {
-      const data = (d && (d.data || d)) || {};
-      const media = data.animated || data.video || '';
-      if (media && /\.(mp4|m3u8)(\?|$)/i.test(media)) { clearTimeout(timer); finish(media); return true; }
-      return false;
-    };
-    const params = { apple_artwork: 1, sf: 'auto' };
-    if (term) params.term = term;
-    if (id) params.id = id;
-    if (typeof requestAPI === 'function') {
-      requestAPI('/search', params, { retry: 0 }).then(function (d) { if (!handle(d)) finish(''); })
-        .catch(function () { finish(''); });
-    } else if (base && term) {
-      fetch(base + '/search?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto')
-        .then(function (r) { return r.json(); })
-        .then(function (d) { if (!handle(d)) finish(''); })
-        .catch(function () { finish(''); });
-    } else { finish(''); }
+  return alBgSongMeta(song || {}).then(function (meta) {
+    const term = [meta.name, meta.artist].filter(Boolean).join(' ').trim() || meta.name;
+    if (!term) return '';
+    const key = String((song && song.id) || '') + '|' + term + '|' + (meta.album || '');
+    if (__alBgCache[key] !== undefined) return __alBgCache[key];
+
+    let base = '';
+    try { base = (typeof appleArtApiBase === 'function') ? appleArtApiBase() : ((typeof API_BASE !== 'undefined') ? API_BASE : ''); } catch (e) {}
+
+    return new Promise(function (resolve) {
+      let done = false;
+      const finish = function (url) {
+        if (done) return; done = true;
+        __alBgCache[key] = url || '';
+        resolve(url || '');
+      };
+      const timer = setTimeout(function () { finish(''); }, 12000);
+      const handle = function (d) {
+        const data = (d && (d.data || d)) || {};
+        /* 关键：先校验匹配，再决定是否播放动态封面 */
+        if (!alBgMatchApple(meta, data)) { clearTimeout(timer); finish(''); return true; }
+        const media = data.animated || data.video || '';
+        if (media && /\.(mp4|m3u8)(\?|$)/i.test(media)) { clearTimeout(timer); finish(media); return true; }
+        return false;
+      };
+      const params = { apple_artwork: 1, sf: 'auto', term: term };
+      /* 注意：不要再传网易云歌曲 id，那会被后端当成 Apple 专辑 id 去查，必然查错 */
+      const viaApi = function () {
+        if (typeof requestAPI !== 'function') return false;
+        requestAPI('/search', params, { retry: 0 }).then(function (d) { if (!handle(d)) finish(''); })
+          .catch(function () { finish(''); });
+        return true;
+      };
+      if (!viaApi() && base) {
+        fetch(base + '/search?apple_artwork=1&term=' + encodeURIComponent(term) + '&sf=auto')
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (!handle(d)) finish(''); })
+          .catch(function () { finish(''); });
+      } else if (!base) { finish(''); }
+    });
   });
 }
 
@@ -11305,6 +11389,16 @@ function dvRenderPicked() {
 
 /* ---------- 打开 / 关闭 ---------- */
 function dvOpen() {
+  /* 歌单收起状态常驻：即使有别的逻辑重置，这里也会持续拉回 */
+  if (!window.__dvListEnforcer) {
+    window.__dvListEnforcer = setInterval(function () {
+      try {
+        var v = document.getElementById('discView');
+        if (!v || !v.classList.contains('show')) return;
+        if (typeof DV_LIST !== 'undefined' && !DV_LIST) v.classList.add('list-off');
+      } catch (e) {}
+    }, 400);
+  }
   DV.open = true;
   document.body.classList.add('disc-mode');
   const v = $('discView');
