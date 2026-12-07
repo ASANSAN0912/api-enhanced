@@ -7615,7 +7615,9 @@ function alBgMountVideo(url) {
   setTimeout(function () { if (!revealed) fail(); }, 9000);
 
   const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
-  const useNative = nativeHls && nativeHls !== 'no';
+  /* Electron/Chromium 会误报支持 HLS（canPlayType 返回 maybe）但实际播不了，
+     所以只要浏览器有 MediaSource 就一律走 hls.js，只有没有 MSE 时才用原生（Safari） */
+  const useNative = !(window.MediaSource && typeof window.MediaSource === 'function') && nativeHls && nativeHls !== 'no';
   if (/\.m3u8/i.test(url) && !useNative) {
     if (typeof loadHlsJs !== 'function') { bgLog('no-loadHlsJs'); fail(); return; }
     loadHlsJs().then(function (Hls) {
@@ -7706,7 +7708,9 @@ function alCoverMountVideo(url) {
   setTimeout(function () { if (!revealed) fail(); }, 9000);
 
   const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
-  const useNative = nativeHls && nativeHls !== 'no';
+  /* Electron/Chromium 会误报支持 HLS（canPlayType 返回 maybe）但实际播不了，
+     所以只要浏览器有 MediaSource 就一律走 hls.js，只有没有 MSE 时才用原生（Safari） */
+  const useNative = !(window.MediaSource && typeof window.MediaSource === 'function') && nativeHls && nativeHls !== 'no';
   if (/\.m3u8/i.test(url) && !useNative) {
     if (typeof loadHlsJs !== 'function') { cvLog('no-loadHlsJs'); fail(); return; }
     loadHlsJs().then(function (Hls) {
