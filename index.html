@@ -6953,6 +6953,11 @@ function renderLyrics(lyrics) {
   updateLyric(true);
 
   recalculateLyricScales();
+
+  /* 歌词重建后同步 Apple 布局页（后台切歌回来也能对上） */
+  try {
+    if (document.body.classList.contains('al-on')) { alRenderLyrics(); alSync(); }
+  } catch (e) {}
 }
 
 /* 当前句真实中心相对内容顶部的偏移（负值用于 translateY） */
@@ -7516,6 +7521,18 @@ function alBgFetchAnimated(song) {
         requestTerm(terms[i], function (d) {
           if (done) return;
           const data = (d && (d.data || d)) || {};
+          try {
+            window.__alArtDebug = window.__alArtDebug || [];
+            window.__alArtDebug.push({
+              term: terms[i],
+              gotArtist: data.artistName || '',
+              gotAlbum: data.collectionName || '',
+              animated: (data.animated || data.video || '') ? String(data.animated || data.video).slice(0, 100) : '',
+              matched: alBgMatchApple(meta, data),
+              hint: data.hint || ''
+            });
+            if (window.__alArtDebug.length > 12) window.__alArtDebug.shift();
+          } catch (e) {}
           /* 校验是不是这首歌的专辑；不匹配就试下一组搜索词 */
           if (alBgMatchApple(meta, data)) {
             const media = data.animated || data.video || '';
@@ -7775,6 +7792,17 @@ function alFillUpdate(t) {
   }
 }
 
+if (!window.__alRefreshHooksBound) {
+  window.__alRefreshHooksBound = true;
+  const refresh = function () { try { alRefreshForSong(false); } catch (e) {} };
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+  window.addEventListener('focus', refresh);
+  if (typeof audio !== 'undefined' && audio && audio.addEventListener) {
+    audio.addEventListener('loadedmetadata', refresh);
+    audio.addEventListener('play', refresh);
+  }
+}
+
 function alOpen() {
   alBuild();
   const v = alEl('alView');
@@ -7802,7 +7830,26 @@ function alOpen() {
   alSync();
   if (!__alTimer) __alTimer = setInterval(alSync, 250);
   document.body.classList.add('al-on');
+  try { __alShownSongId = ''; alRefreshForSong(true); } catch (e) {}
 }
+let __alShownSongId = '';
+function alRefreshForSong(force) {
+  if (!document.body.classList.contains('al-on')) return;
+  const song = (typeof currentSong !== 'undefined') ? currentSong : null;
+  const id = song ? String(song.id || '') : '';
+  if (!force && id === __alShownSongId) {
+    try { alSync(); } catch (e) {}
+    return;
+  }
+  __alShownSongId = id;
+  __alActive = -99;
+  try { alRenderLyrics(); } catch (e) {}
+  try { __alBgSongKey = ''; } catch (e) {}   /* 强制重新查询动态封面 */
+  try { alBgSync(song); } catch (e) {}
+  try { alSync(); } catch (e) {}
+  try { alStartFillLoop(); } catch (e) {}
+}
+
 function alClose() {
   alStopFillLoop();
   const v = alEl('alView');
@@ -7811,6 +7858,7 @@ function alClose() {
   document.body.classList.remove('al-on');
   try { alBgDestroyVideo(); alBgSetVideoVisible(false); __alBgSongKey = ''; } catch (e) {}
   try { alCoverDestroyVideo(); } catch (e) {}
+  try { __alShownSongId = ''; } catch (e) {}
   try {
     localStorage.setItem('ncm_apple_lyric', '0');
     const cb = document.getElementById('appleLyric'); if (cb) cb.checked = false;
