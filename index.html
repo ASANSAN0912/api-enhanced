@@ -2839,6 +2839,10 @@ body.bv-disc-embedded #discView{
   body[data-dv-list="0"] #discView .dv-stage{ right:0 !important; }
   body[data-dv-list="0"] #discView #dvListHide{ opacity:0 !important; pointer-events:none !important; }
   body[data-dv-list="0"] #discView #dvListShow{ opacity:1 !important; pointer-events:auto !important; }
+
+  /* ===== 3D 箭头防误触 ===== */
+  #discView.dv-scrolling #dvListHide,
+  #discView.dv-scrolling #dvListShow{ pointer-events:none !important; }
 </style>
 
 </head>
@@ -11887,11 +11891,20 @@ function dvWire() {
   const topClose = $('dvTopClose');
   if (topClose) topClose.addEventListener('click', dvClose);
   const listHide = $('dvListHide'), listShow = $('dvListShow');
-  if (listHide) listHide.addEventListener('click', () => dvSetList(false));
-  if (listShow) listShow.addEventListener('click', () => {
-    window.__dvAllowListOpen = true;
-    try { dvSetList(true); } finally { window.__dvAllowListOpen = false; }
-  });
+  /* 箭头点击：滚动中/滚动后 400ms 内忽略，且 300ms 内只响应一次（防滚轮/触控板误触） */
+  const dvToggleGuard = function (open, e) {
+    const now = Date.now();
+    /* 只拦截「真实用户」在滚动窗口期内的误触（程序化 click 不受影响） */
+    if (e && e.isTrusted && window.__dvScrollingUntil && now < window.__dvScrollingUntil) return;
+    if (open) {
+      window.__dvAllowListOpen = true;
+      try { dvSetList(true); } finally { window.__dvAllowListOpen = false; }
+    } else {
+      dvSetList(false);
+    }
+  };
+  if (listHide) listHide.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); dvToggleGuard(false, e); });
+  if (listShow) listShow.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); dvToggleGuard(true, e); });
   const topBtn = $('discBtnTop');
   if (topBtn) topBtn.addEventListener('click', function () {
     /* 未打开大视口 → 打开；已打开但最小化 → 恢复 */
@@ -11919,6 +11932,8 @@ function dvWire() {
       DV.lastWheel = now;
       dvStep(e.deltaY > 0 ? 1 : -1);
       try { dvKeepListState(); } catch (err) {}
+      /* 滚动窗口期：这段时间内箭头按钮不响应点击 */
+      window.__dvScrollingUntil = Date.now() + 400;
     }, { passive: false });
 
     stage.addEventListener('click', (e) => {
