@@ -2567,6 +2567,8 @@ body.bv-disc-embedded #discView{
   #bbPanel .song-time{ opacity:.85; }
 
   /* ===== 大视口铺满全屏 ===== */
+  /* EXE：窗口按钮/拖拽条悬浮在顶部，用内边距让内容避开（大视口本身仍铺满） */
+  body.electron-app #bigView{ padding-top:44px !important; box-sizing:border-box !important; }
   html, body{ overflow:hidden !important; }
   html:has(body.big-view), body.big-view{ overflow:hidden !important; }
   #bigView{
@@ -2743,6 +2745,50 @@ body.bv-disc-embedded #discView{
     opacity:0; transition:opacity .5s ease; pointer-events:none; z-index:1;
   }
   #alCoverWrap #alCover{ opacity:1; transition:opacity .5s ease; }
+
+  /* ===== 顶栏 3D 选歌小图标（与收起按钮同尺寸） ===== */
+  #bvDiscBtnTop{
+    flex:0 0 auto; width:24px; height:24px; padding:0;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12);
+    border-radius:6px; color:#eaeaea; cursor:pointer;
+    transition:background .15s, border-color .15s, color .15s;
+  }
+  #bvDiscBtnTop:hover{ background:rgba(79,155,255,.28); border-color:rgba(79,155,255,.55); color:#fff; }
+  #bvDiscBtnTop:active{ transform:scale(.94); }
+
+  /* ===== 3D 图标贴右 ===== */
+  #bigView .bv-topbar #bvDiscBtnTop{ margin-left:auto; }
+  #bigView .bv-topbar #bvMinBtn{ margin-left:8px; }
+
+  /* ===== Apple 歌词：封面中心对齐 / 已唱模糊 / 自动换行 ===== */
+  #alView .al-line{
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    word-break:break-word !important;
+    max-width:100% !important;
+    transition:color .25s ease, opacity .5s ease, filter .5s ease, transform .25s ease !important;
+  }
+  /* 已唱过的行：淡出 + 模糊 */
+  #alView .al-line.past{
+    opacity:0 !important;
+    filter:blur(8px) !important;
+    pointer-events:none;
+  }
+  /* 当前行保持清晰 */
+  #alView .al-line.active{
+    opacity:1 !important;
+    filter:none !important;
+  }
+  /* 歌词容器宽度收一点，长句换行更自然 */
+  #alLyrics{ width:100%; max-width:100%; box-sizing:border-box; }
+
+  /* ===== Apple 歌词填充过渡 ===== */
+  #alView .al-line .al-text{ display:inline; }
+  #alView .al-line .al-ch{
+    display:inline-block; white-space:pre;
+    transition:color .12s linear, -webkit-text-fill-color .12s linear;
+  }
 </style>
 
 </head>
@@ -7206,7 +7252,21 @@ function alRenderLyrics() {
     const d = document.createElement('div');
     d.className = 'al-line';
     d.dataset.t = String(line.time || 0);
-    d.textContent = line.text || '♪';
+    /* 逐字 span：用于填充过渡蒙版（逐字渐进变亮） */
+    const chars = Array.from(String(line.text || '♪'));
+    const textWrap = document.createElement('span');
+    textWrap.className = 'al-text';
+    const spans = [];
+    for (let ci = 0; ci < chars.length; ci++) {
+      const ch = chars[ci];
+      const sp = document.createElement('span');
+      sp.className = 'al-ch';
+      sp.textContent = (ch === ' ') ? '\u00A0' : ch;
+      textWrap.appendChild(sp);
+      spans.push(sp);
+    }
+    d._chars = spans;
+    d.appendChild(textWrap);
     if (line.translation) {
       const tr = document.createElement('span');
       tr.className = 'trans'; tr.textContent = line.translation;
@@ -7415,13 +7475,79 @@ function alSync() {
       const el = __alLines[i];
       el.classList.toggle('active', i === idx);
       el.classList.toggle('near', Math.abs(i - idx) === 1);
+      el.classList.toggle('past', i < idx);
+      /* 离开当前行：清掉逐字填充色，恢复继承 CSS 颜色 */
+      if (i !== idx && el._chars) {
+        for (let k = 0; k < el._chars.length; k++) {
+          const sp = el._chars[k];
+          sp.style.color = '';
+          sp.style.webkitTextFillColor = '';
+          sp.__fa = '';
+        }
+      }
     }
     const target = __alLines[Math.max(0, idx)];
-    const wrap = alEl('alRight'), box = alEl('alLyrics');
-    if (target && wrap && box) {
-      /* 让当前行垂直居中：box 在 top:50%，只需把目标行中心移到 box 原点 */
-      const offset = -(target.offsetTop + target.offsetHeight / 2);
-      box.style.transform = 'translateY(' + offset + 'px)';
+    const box = alEl('alLyrics');
+    const coverEl = alEl('alCoverWrap') || alEl('alCover');
+    if (target && box && coverEl) {
+      /* 当前行中心对齐「封面中心」而不是屏幕中心 */
+      const cr = coverEl.getBoundingClientRect();
+      const tr = target.getBoundingClientRect();
+      if (cr.height > 0 && tr.height > 0) {
+        const desired = cr.top + cr.height / 2;
+        const delta = desired - (tr.top + tr.height / 2);
+        const m = /translateY\((-?[\d.]+)px\)/.exec(box.style.transform || '');
+        const prev = m ? parseFloat(m[1]) : 0;
+        box.style.transform = 'translateY(' + (prev + delta) + 'px)';
+      }
+    }
+  }
+  try { alFillUpdate(cur); } catch (e) {}
+}
+
+/* 逐字填充过渡蒙版：按行时间线性分摊到每个字，再做软窗口平滑 */
+function alFillUpdate(t) {
+  const idx = __alActive;
+  const list = (typeof currentLyrics !== 'undefined' && currentLyrics) ? currentLyrics : [];
+  if (idx < 0 || idx >= __alLines.length) return;
+  const el = __alLines[idx];
+  if (!el || !el.classList.contains('active')) return;
+  const spans = el._chars;
+  if (!spans || !spans.length) return;
+  const line = list[idx] || {};
+  const next = list[idx + 1];
+  const t0 = line.time || 0;
+  const t1 = (next && next.time > t0) ? next.time : (t0 + (line.duration > 0 ? line.duration : 4));
+  const n = spans.length;
+  const rootCS = getComputedStyle(document.documentElement);
+  const tail = parseFloat(rootCS.getPropertyValue('--lyric-tail')) || 0.34;
+  const softPct = parseFloat(rootCS.getPropertyValue('--lyric-soft')) || 22;
+  const softChars = Math.max(0.5, Math.min(6, (softPct / 100) * n * 2.2));
+  const half = softChars / 2;
+  const p = new Array(n);
+  for (let k = 0; k < n; k++) {
+    const st = t0 + (t1 - t0) * k / n;
+    const en = t0 + (t1 - t0) * (k + 1) / n;
+    p[k] = (t >= en) ? 1 : (t <= st ? 0 : (t - st) / (en - st));
+  }
+  for (let k = 0; k < n; k++) {
+    let sum = 0, wsum = 0;
+    const lo = Math.max(0, Math.floor(k - half));
+    const hi = Math.min(n - 1, Math.ceil(k + half));
+    for (let j = lo; j <= hi; j++) {
+      const w = 1 - Math.abs(j - k) / (half + 0.0001);
+      if (w <= 0) continue;
+      sum += p[j] * w; wsum += w;
+    }
+    let a = wsum > 0 ? sum / wsum : 0;
+    a = a * a * (3 - 2 * a);
+    const alpha = tail + (1 - tail) * a;
+    const sp = spans[k];
+    const aStr = alpha.toFixed(3);
+    if (sp.__fa !== aStr) {
+      sp.__fa = aStr;
+      sp.style.color = 'rgba(255,255,255,' + aStr + ')';
+      sp.style.webkitTextFillColor = 'rgba(255,255,255,' + aStr + ')';
     }
   }
 }
@@ -8746,17 +8872,17 @@ function bvOnNav(kind) {
 function clampBigView() {
   const b = $('bigView');
   if (!b || !b.classList.contains('show')) return;
-  // 大视口铺满整个视口（内联尺寸，优先级高于所有样式表规则）
-  b.style.left = '0';
-  b.style.top = '0';
-  b.style.right = '0';
-  b.style.bottom = '0';
-  b.style.width = 'auto';
-  b.style.height = 'auto';
-  b.style.maxWidth = 'none';
-  b.style.maxHeight = 'none';
-  b.style.borderRadius = '0';
-  b.style.transform = 'none';
+  // 大视口铺满整个视口（内联 !important，可覆盖 Electron preload 的 44px 顶偏移）
+  b.style.setProperty('left', '0', 'important');
+  b.style.setProperty('top', '0', 'important');
+  b.style.setProperty('right', '0', 'important');
+  b.style.setProperty('bottom', '0', 'important');
+  b.style.setProperty('width', 'auto', 'important');
+  b.style.setProperty('height', 'auto', 'important');
+  b.style.setProperty('max-width', 'none', 'important');
+  b.style.setProperty('max-height', 'none', 'important');
+  b.style.setProperty('border-radius', '0', 'important');
+  b.style.setProperty('transform', 'none', 'important');
 }
 window.addEventListener('resize', function () { setTimeout(clampBigView, 60); });
 // 尺寸变化（切 tab、展开设置、内容加载）都重新居中
@@ -8876,7 +9002,6 @@ $('ui').addEventListener('change', () => {
             <div class="side-sec">我的音乐</div>
             <button class="bv-nav side-pill" type="button" data-nav="liked">我喜欢的音乐</button>
             <button class="bv-nav side-pill" type="button" data-nav="recent">最近播放</button>
-            <button class="bv-nav side-pill" type="button" data-nav="disc">3D 选歌</button>
             <button class="bv-nav side-pill" type="button" data-nav="subscribed">收藏的歌单</button>
             <button class="bv-nav side-pill" type="button" data-nav="created">创建的歌单</button>
             <div class="side-sec">其他</div>
@@ -8898,6 +9023,9 @@ $('ui').addEventListener('change', () => {
             </button>
             <div id="bvMainTitle">主页</div>
             <div id="bvMainSub"></div>
+            <button id="bvDiscBtnTop" type="button" title="3D 选歌" aria-label="3D 选歌">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/><path d="M12 3.6a8.4 8.4 0 0 0 0 16.8"/></svg>
+            </button>
             <button id="bvMinBtn" type="button" title="收起大视口" aria-label="收起大视口">
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="2" y1="6" x2="10" y2="6"/></svg>
             </button>
@@ -9469,7 +9597,14 @@ $('ui').addEventListener('change', () => {
         if (!u) c.removeAttribute('src');
       }
       /* 播放/暂停图标 */
-      const pb = $('bvPlay');
+      const discTopBtn = $('bvDiscBtnTop');
+    if (discTopBtn && !discTopBtn.dataset.bound) {
+      discTopBtn.dataset.bound = '1';
+      discTopBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        try { if (typeof bvOpenDiscEmbedded === 'function') bvOpenDiscEmbedded(); } catch (err) {}
+      });
+    }    const pb = $('bvPlay');
       if (pb) {
         pb.disabled = !song;
         const icon = au && !au.paused ? '&#10074;&#10074;' : '&#9654;';
@@ -9509,7 +9644,14 @@ $('ui').addEventListener('change', () => {
         if (typeof bvMinimize === 'function') bvMinimize();
       });
     }
-    const pb = $('bvPlay');
+    const discTopBtn = $('bvDiscBtnTop');
+    if (discTopBtn && !discTopBtn.dataset.bound) {
+      discTopBtn.dataset.bound = '1';
+      discTopBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        try { if (typeof bvOpenDiscEmbedded === 'function') bvOpenDiscEmbedded(); } catch (err) {}
+      });
+    }    const pb = $('bvPlay');
     if (pb && !pb.dataset.bound) {
       pb.dataset.bound = '1';
       pb.addEventListener('click', function (e) {
