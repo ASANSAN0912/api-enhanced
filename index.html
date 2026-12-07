@@ -2830,6 +2830,15 @@ body.bv-disc-embedded #discView{
   body.bv-disc-embedded #bottomBar{ display:none !important; }
   body.disc-mode #bigView .bv-foot,
   body.bv-disc-embedded #bigView .bv-foot{ display:none !important; }
+
+  /* ===== 3D 歌单收起兜底 ===== */
+  body[data-dv-list="0"] #discView .dv-panel{
+    transform:translateX(100%) !important;
+    pointer-events:none !important;
+  }
+  body[data-dv-list="0"] #discView .dv-stage{ right:0 !important; }
+  body[data-dv-list="0"] #discView #dvListHide{ opacity:0 !important; pointer-events:none !important; }
+  body[data-dv-list="0"] #discView #dvListShow{ opacity:1 !important; pointer-events:auto !important; }
 </style>
 
 </head>
@@ -10742,9 +10751,20 @@ function dvHPlacement(d) {
 
 /* 收起 / 展开歌单：舞台宽度变化 + 重新排布（可能切换方向） */
 function dvSetList(open) {
-  DV_LIST = !!open;
+  open = !!open;
+  /* 硬锁：只允许用户点右侧箭头展开；其它代码路径想展开一律忽略 */
+  if (open && !window.__dvAllowListOpen) {
+    try {
+      window.__dvListBlocked = window.__dvListBlocked || [];
+      window.__dvListBlocked.push({ t: Date.now(), stack: String(new Error().stack || '').slice(0, 400) });
+      if (window.__dvListBlocked.length > 20) window.__dvListBlocked.shift();
+    } catch (e) {}
+    return;
+  }
+  DV_LIST = open;
   const v = $('discView');
   if (v) v.classList.toggle('list-off', !DV_LIST);
+  try { document.body.dataset.dvList = DV_LIST ? '1' : '0'; } catch (e) {}
   dvRenderSlots(false);
   dvSyncSongHighlight();
 }
@@ -11395,7 +11415,10 @@ function dvOpen() {
       try {
         var v = document.getElementById('discView');
         if (!v || !v.classList.contains('show')) return;
-        if (typeof DV_LIST !== 'undefined' && !DV_LIST) v.classList.add('list-off');
+        if (typeof DV_LIST !== 'undefined') {
+          if (!DV_LIST) v.classList.add('list-off'); else v.classList.remove('list-off');
+          document.body.dataset.dvList = DV_LIST ? '1' : '0';
+        }
       } catch (e) {}
     }, 400);
   }
@@ -11455,8 +11478,9 @@ function dvStep(delta) {
 function dvKeepListState() {
   const v = $('discView');
   if (!v) return;
-  if (typeof DV_LIST !== 'undefined' && !DV_LIST) v.classList.add('list-off');
-  else v.classList.remove('list-off');
+  const open = (typeof DV_LIST !== 'undefined') ? DV_LIST : true;
+  v.classList.toggle('list-off', !open);
+  try { document.body.dataset.dvList = open ? '1' : '0'; } catch (e) {}
 }
 
 /* ---------- 图片保护：禁止拖拽与另存为 ---------- */
@@ -11833,7 +11857,10 @@ function dvWire() {
   if (topClose) topClose.addEventListener('click', dvClose);
   const listHide = $('dvListHide'), listShow = $('dvListShow');
   if (listHide) listHide.addEventListener('click', () => dvSetList(false));
-  if (listShow) listShow.addEventListener('click', () => dvSetList(true));
+  if (listShow) listShow.addEventListener('click', () => {
+    window.__dvAllowListOpen = true;
+    try { dvSetList(true); } finally { window.__dvAllowListOpen = false; }
+  });
   const topBtn = $('discBtnTop');
   if (topBtn) topBtn.addEventListener('click', function () {
     /* 未打开大视口 → 打开；已打开但最小化 → 恢复 */
