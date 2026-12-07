@@ -2843,6 +2843,16 @@ body.bv-disc-embedded #discView{
   /* ===== 3D 箭头防误触 ===== */
   #discView.dv-scrolling #dvListHide,
   #discView.dv-scrolling #dvListShow{ pointer-events:none !important; }
+
+  /* ===== 3D 歌单 display 兜底 ===== */
+  body[data-dv-list="0"] #discView .dv-panel,
+  #discView.list-off .dv-panel{
+    display:none !important;
+  }
+  body[data-dv-list="1"] #discView .dv-panel,
+  #discView:not(.list-off) .dv-panel{
+    display:flex !important;
+  }
 </style>
 
 </head>
