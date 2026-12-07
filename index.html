@@ -2787,7 +2787,7 @@ body.bv-disc-embedded #discView{
   #alView .al-line .al-text{ display:inline; }
   #alView .al-line .al-ch{
     display:inline-block; white-space:pre;
-    transition:color .12s linear, -webkit-text-fill-color .12s linear;
+    transition:none;
   }
 
   /* ===== 歌词换行与右留白 ===== */
@@ -2800,6 +2800,14 @@ body.bv-disc-embedded #discView{
   }
   #alView .al-line .al-word{ display:inline-block; white-space:pre; max-width:100%; }
   #alLyrics{ padding-right:clamp(8px, 1.5vw, 28px); box-sizing:border-box; }
+
+  /* ===== EXE 3D 选歌顶部处理 ===== */
+  body.electron-app.bv-disc-embedded #bigView{ padding-top:0 !important; }
+  body.electron-app #discView.in-bv{
+    padding-top:44px !important;
+    box-sizing:border-box !important;
+  }
+  body.electron-app #bvDiscClose{ top:48px !important; right:16px !important; }
 </style>
 
 </head>
@@ -7269,29 +7277,47 @@ function alRenderLyrics() {
     textWrap.className = 'al-text';
     const spans = [];
     const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
-    /* 按空白切成单词：英文在词间换行，中文逐字换行 */
-    const tokens = rawText.split(/(\s+)/);
-    for (let ti = 0; ti < tokens.length; ti++) {
-      const tk = tokens[ti];
-      if (!tk) continue;
-      if (/^\s+$/.test(tk)) {
-        /* 词间空格：保留宽度，同时作为可换行点 */
-        textWrap.appendChild(document.createTextNode(' '));
-        continue;
-      }
-      const isCJK = CJK.test(tk);
-      const wordEl = document.createElement('span');
-      wordEl.className = 'al-word';
-      const tchars = Array.from(tk);
-      for (let ci = 0; ci < tchars.length; ci++) {
+    if (line.chars && line.chars.length) {
+      /* 有逐词/逐字时间（YRC）：直接用真实时间，填充与逐字高亮一致 */
+      const chunks = line.chars;
+      for (let ci = 0; ci < chunks.length; ci++) {
+        const ch = chunks[ci];
+        const wordEl = document.createElement('span');
+        wordEl.className = 'al-word';
         const sp = document.createElement('span');
         sp.className = 'al-ch';
-        sp.textContent = tchars[ci];
+        sp.textContent = (ch.text === ' ') ? '\u00A0' : String(ch.text == null ? '' : ch.text);
+        sp._time = ch.time;
+        sp._end = ch.time + (ch.duration || 0);
         wordEl.appendChild(sp);
         spans.push(sp);
-        if (isCJK) wordEl.appendChild(document.createElement('wbr'));
+        textWrap.appendChild(wordEl);
+        textWrap.appendChild(document.createElement('wbr'));
       }
-      textWrap.appendChild(wordEl);
+    } else {
+      /* 纯 LRC：按空白切成单词（英文词间换行、中文逐字换行），时间稍后按行均分 */
+      const tokens = rawText.split(/(\s+)/);
+      for (let ti = 0; ti < tokens.length; ti++) {
+        const tk = tokens[ti];
+        if (!tk) continue;
+        if (/^\s+$/.test(tk)) {
+          textWrap.appendChild(document.createTextNode(' '));
+          continue;
+        }
+        const isCJK = CJK.test(tk);
+        const wordEl = document.createElement('span');
+        wordEl.className = 'al-word';
+        const tchars = Array.from(tk);
+        for (let ci = 0; ci < tchars.length; ci++) {
+          const sp = document.createElement('span');
+          sp.className = 'al-ch';
+          sp.textContent = tchars[ci];
+          wordEl.appendChild(sp);
+          spans.push(sp);
+          if (isCJK) wordEl.appendChild(document.createElement('wbr'));
+        }
+        textWrap.appendChild(wordEl);
+      }
     }
     d._chars = spans;
     d.appendChild(textWrap);
@@ -7460,6 +7486,16 @@ function alBgSync(song) {
   }).catch(function () {});
 }
 
+let __alFillRAF = 0;
+function alFillLoop() {
+  __alFillRAF = 0;
+  if (!document.body.classList.contains('al-on')) return;
+  try { alFillUpdate(audio.currentTime || 0); } catch (e) {}
+  __alFillRAF = requestAnimationFrame(alFillLoop);
+}
+function alStartFillLoop() { if (!__alFillRAF) __alFillRAF = requestAnimationFrame(alFillLoop); }
+function alStopFillLoop() { if (__alFillRAF) { cancelAnimationFrame(__alFillRAF); __alFillRAF = 0; } }
+
 function alSync() {
   if (!alEl('alView') || !alEl('alView').classList.contains('show')) return;
   const song = (typeof currentSong !== 'undefined') ? currentSong : null;
@@ -7553,10 +7589,22 @@ function alFillUpdate(t) {
   const softChars = Math.max(0.5, Math.min(6, (softPct / 100) * n * 2.2));
   const half = softChars / 2;
   const p = new Array(n);
+  let anyTimed = false;
   for (let k = 0; k < n; k++) {
-    const st = t0 + (t1 - t0) * k / n;
-    const en = t0 + (t1 - t0) * (k + 1) / n;
+    const sp = spans[k];
+    const st = (sp._time !== undefined) ? sp._time : null;
+    const en = (sp._end !== undefined) ? sp._end : null;
+    if (st === null || en === null || !(en > st)) { p[k] = null; continue; }
+    anyTimed = true;
     p[k] = (t >= en) ? 1 : (t <= st ? 0 : (t - st) / (en - st));
+  }
+  /* 没有逐字时间才退回整句均分 */
+  if (!anyTimed) {
+    for (let k = 0; k < n; k++) {
+      const st = t0 + (t1 - t0) * k / n;
+      const en = t0 + (t1 - t0) * (k + 1) / n;
+      p[k] = (t >= en) ? 1 : (t <= st ? 0 : (t - st) / (en - st));
+    }
   }
   for (let k = 0; k < n; k++) {
     let sum = 0, wsum = 0;
@@ -7565,7 +7613,7 @@ function alFillUpdate(t) {
     for (let j = lo; j <= hi; j++) {
       const w = 1 - Math.abs(j - k) / (half + 0.0001);
       if (w <= 0) continue;
-      sum += p[j] * w; wsum += w;
+      sum += (p[j] === null ? 0 : p[j]) * w; wsum += w;
     }
     let a = wsum > 0 ? sum / wsum : 0;
     a = a * a * (3 - 2 * a);
@@ -7603,11 +7651,13 @@ function alOpen() {
   }
   v.classList.add('show');
   alRenderLyrics();
+  alStartFillLoop();
   alSync();
   if (!__alTimer) __alTimer = setInterval(alSync, 250);
   document.body.classList.add('al-on');
 }
 function alClose() {
+  alStopFillLoop();
   const v = alEl('alView');
   if (v) v.classList.remove('show');
   if (__alTimer) { clearInterval(__alTimer); __alTimer = null; }
@@ -10263,6 +10313,7 @@ function bvOpenDiscEmbedded() {
     v.appendChild(btn);
   }
   document.body.classList.add('bv-disc-embedded');
+  document.body.classList.add('light-chrome');
   /* 背景：disc-mode 会隐藏雨幕画布，这里强制恢复，并给页面浅色底 */
   document.documentElement.style.setProperty('background', '#eef3fb', 'important');
   document.body.style.setProperty('background', '#eef3fb', 'important');
@@ -10294,6 +10345,7 @@ function bvOpenDiscEmbedded() {
 
 function bvCloseDiscEmbedded() {
   document.body.classList.remove('bv-disc-embedded');
+  document.body.classList.remove('light-chrome');
   const v = document.getElementById('discView');
   try { if (typeof DV !== 'undefined' && DV.open && typeof dvClose === 'function') dvClose(); } catch (e) {}
   if (v) {
