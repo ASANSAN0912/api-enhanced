@@ -7576,6 +7576,33 @@ function alBgDestroyVideo() {
   __alBgUrl = '';
 }
 
+function alLoadHls() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (window.__alHlsLoading) return window.__alHlsLoading;
+  const urls = [
+    new URL('hls.min.js', location.href).href,
+    'https://cdn.bootcdn.net/ajax/libs/hls.js/1.5.20/hls.min.js',
+    'https://cdn.staticfile.org/hls.js/1.5.20/hls.min.js',
+    'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js',
+    'https://unpkg.com/hls.js@1.5.20/dist/hls.min.js'
+  ];
+  window.__alHlsLoading = new Promise(function (resolve) {
+    let i = 0;
+    const next = function () {
+      if (window.Hls) { resolve(window.Hls); return; }
+      if (i >= urls.length) { resolve(window.Hls || null); return; }
+      const sc = document.createElement('script');
+      sc.src = urls[i++];
+      sc.onload = function () { resolve(window.Hls || null); };
+      sc.onerror = function () { try { sc.remove(); } catch (e) {} next(); };
+      document.head.appendChild(sc);
+    };
+    next();
+    setTimeout(function () { resolve(window.Hls || null); }, 12000);
+  });
+  return window.__alHlsLoading;
+}
+
 function alBgMountVideo(url) {
   const v = document.getElementById('alBgVideo');
   if (!v) return;
@@ -7619,8 +7646,7 @@ function alBgMountVideo(url) {
      所以只要浏览器有 MediaSource 就一律走 hls.js，只有没有 MSE 时才用原生（Safari） */
   const useNative = !(window.MediaSource && typeof window.MediaSource === 'function') && nativeHls && nativeHls !== 'no';
   if (/\.m3u8/i.test(url) && !useNative) {
-    if (typeof loadHlsJs !== 'function') { bgLog('no-loadHlsJs'); fail(); return; }
-    loadHlsJs().then(function (Hls) {
+    alLoadHls().then(function (Hls) {
       try { bgLog('hls-resolved', typeof Hls + '/events=' + (Hls && Hls.Events ? (!!Hls.Events.ERROR) : 'none') + '/support=' + (Hls && Hls.isSupported ? Hls.isSupported() : '?')); } catch(e3){}
       if (revealed || !__alBgUrl) { try { bgLog('hls-abort', 'revealed=' + revealed + '/url=' + (!!__alBgUrl)); } catch(e3){} return; }
       if (!Hls || !Hls.isSupported()) {
@@ -7712,8 +7738,7 @@ function alCoverMountVideo(url) {
      所以只要浏览器有 MediaSource 就一律走 hls.js，只有没有 MSE 时才用原生（Safari） */
   const useNative = !(window.MediaSource && typeof window.MediaSource === 'function') && nativeHls && nativeHls !== 'no';
   if (/\.m3u8/i.test(url) && !useNative) {
-    if (typeof loadHlsJs !== 'function') { cvLog('no-loadHlsJs'); fail(); return; }
-    loadHlsJs().then(function (Hls) {
+    alLoadHls().then(function (Hls) {
       try { cvLog('hls-resolved', typeof Hls + '/events=' + (Hls && Hls.Events ? (!!Hls.Events.ERROR) : 'none') + '/support=' + (Hls && Hls.isSupported ? Hls.isSupported() : '?')); } catch(e3){}
       if (revealed || !__alCoverUrl) { try { cvLog('hls-abort', 'revealed=' + revealed + '/url=' + (!!__alCoverUrl)); } catch(e3){} return; }
       if (!Hls || !Hls.isSupported()) {
