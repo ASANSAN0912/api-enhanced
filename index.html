@@ -2789,6 +2789,17 @@ body.bv-disc-embedded #discView{
     display:inline-block; white-space:pre;
     transition:color .12s linear, -webkit-text-fill-color .12s linear;
   }
+
+  /* ===== 歌词换行与右留白 ===== */
+  #alView .al-line{
+    width:auto !important;
+    max-width:none !important;
+    margin-left:20px !important;
+    margin-right:45px !important;
+    box-sizing:border-box !important;
+  }
+  #alView .al-line .al-word{ display:inline-block; white-space:pre; max-width:100%; }
+  #alLyrics{ padding-right:clamp(8px, 1.5vw, 28px); box-sizing:border-box; }
 </style>
 
 </head>
@@ -7253,17 +7264,34 @@ function alRenderLyrics() {
     d.className = 'al-line';
     d.dataset.t = String(line.time || 0);
     /* 逐字 span：用于填充过渡蒙版（逐字渐进变亮） */
-    const chars = Array.from(String(line.text || '♪'));
+    const rawText = String(line.text || '♪');
     const textWrap = document.createElement('span');
     textWrap.className = 'al-text';
     const spans = [];
-    for (let ci = 0; ci < chars.length; ci++) {
-      const ch = chars[ci];
-      const sp = document.createElement('span');
-      sp.className = 'al-ch';
-      sp.textContent = (ch === ' ') ? '\u00A0' : ch;
-      textWrap.appendChild(sp);
-      spans.push(sp);
+    const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+    /* 按空白切成单词：英文在词间换行，中文逐字换行 */
+    const tokens = rawText.split(/(\s+)/);
+    for (let ti = 0; ti < tokens.length; ti++) {
+      const tk = tokens[ti];
+      if (!tk) continue;
+      if (/^\s+$/.test(tk)) {
+        /* 词间空格：保留宽度，同时作为可换行点 */
+        textWrap.appendChild(document.createTextNode(' '));
+        continue;
+      }
+      const isCJK = CJK.test(tk);
+      const wordEl = document.createElement('span');
+      wordEl.className = 'al-word';
+      const tchars = Array.from(tk);
+      for (let ci = 0; ci < tchars.length; ci++) {
+        const sp = document.createElement('span');
+        sp.className = 'al-ch';
+        sp.textContent = tchars[ci];
+        wordEl.appendChild(sp);
+        spans.push(sp);
+        if (isCJK) wordEl.appendChild(document.createElement('wbr'));
+      }
+      textWrap.appendChild(wordEl);
     }
     d._chars = spans;
     d.appendChild(textWrap);
