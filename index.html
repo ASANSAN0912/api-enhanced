@@ -7596,10 +7596,22 @@ function alBgMountVideo(url) {
   const fail = function () {
     if (revealed) return;
     try { if (__alBgHls) { __alBgHls.destroy(); __alBgHls = null; } } catch (e) {}
+    try { bgLog('fail'); } catch (e2) {}
     try { v.removeAttribute('src'); v.load(); } catch (e) {}
     alBgSetVideoVisible(false);
   };
   v.onplaying = reveal;
+  const bgLog = function (what, extra) {
+    try {
+      window.__alVideoDebug = window.__alVideoDebug || { bg: [], cover: [] };
+      window.__alVideoDebug.bg.push({ t: Date.now(), what: what, extra: extra || '' });
+      if (window.__alVideoDebug.bg.length > 20) window.__alVideoDebug.bg.shift();
+    } catch (e) {}
+  };
+  ['loadedmetadata', 'canplay', 'playing', 'error', 'stalled', 'suspend'].forEach(function (ev) {
+    v.addEventListener(ev, function () { bgLog(ev, v.error ? String(v.error.code || '') : (v.readyState + '')); });
+  });
+  bgLog('mount', url.slice(0, 80));
   setTimeout(function () { if (!revealed) fail(); }, 9000);
 
   const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
@@ -7614,7 +7626,11 @@ function alBgMountVideo(url) {
       }
       try {
         __alBgHls = new Hls({ maxBufferLength: 8, capLevelToPlayerSize: true });
-        __alBgHls.on(Hls.Events.ERROR, function (_e, data) { if (data && data.fatal) fail(); });
+        __alBgHls.on(Hls.Events.ERROR, function (_e, data) {
+          try { bgLog('hls-error', data ? (data.type + '/' + data.details + (data.fatal ? '/fatal' : '')) : ''); } catch (e2) {}
+          if (data && data.fatal) fail();
+        });
+        __alBgHls.on(Hls.Events.MANIFEST_PARSED, function () { bgLog('manifest'); });
         __alBgHls.loadSource(url);
         __alBgHls.attachMedia(v);
         __alBgHls.on(Hls.Events.MANIFEST_PARSED, function () { try { v.play().catch(function () {}); } catch (e) {} });
@@ -7672,6 +7688,17 @@ function alCoverMountVideo(url) {
     alCoverSetVideoVisible(false);
   };
   v.onplaying = reveal;
+  const cvLog = function (what, extra) {
+    try {
+      window.__alVideoDebug = window.__alVideoDebug || { bg: [], cover: [] };
+      window.__alVideoDebug.cover.push({ t: Date.now(), what: what, extra: extra || '' });
+      if (window.__alVideoDebug.cover.length > 20) window.__alVideoDebug.cover.shift();
+    } catch (e) {}
+  };
+  ['loadedmetadata', 'canplay', 'playing', 'error', 'stalled', 'suspend'].forEach(function (ev) {
+    v.addEventListener(ev, function () { cvLog(ev, v.error ? String(v.error.code || '') : (v.readyState + '')); });
+  });
+  cvLog('mount', url.slice(0, 80));
   setTimeout(function () { if (!revealed) fail(); }, 9000);
 
   const nativeHls = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
@@ -7686,7 +7713,11 @@ function alCoverMountVideo(url) {
       }
       try {
         __alCoverHls = new Hls({ maxBufferLength: 8, capLevelToPlayerSize: true });
-        __alCoverHls.on(Hls.Events.ERROR, function (_e, data) { if (data && data.fatal) fail(); });
+        __alCoverHls.on(Hls.Events.ERROR, function (_e, data) {
+          try { cvLog('hls-error', data ? (data.type + '/' + data.details + (data.fatal ? '/fatal' : '')) : ''); } catch (e2) {}
+          if (data && data.fatal) fail();
+        });
+        __alCoverHls.on(Hls.Events.MANIFEST_PARSED, function () { cvLog('manifest'); });
         __alCoverHls.loadSource(url);
         __alCoverHls.attachMedia(v);
         __alCoverHls.on(Hls.Events.MANIFEST_PARSED, function () { try { v.play().catch(function () {}); } catch (e) {} });
