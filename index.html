@@ -2853,6 +2853,292 @@ body.bv-disc-embedded #discView{
   #discView:not(.list-off) .dv-panel{
     display:flex !important;
   }
+
+  /* ===== 顶部品牌栏 ===== */
+  #bigView .bv-brand{
+    flex:0 0 auto; display:flex; align-items:center; gap:10px;
+    height:46px; padding:0 22px; box-sizing:border-box;
+    color:#eaf1fb; font-size:15px; font-weight:700; letter-spacing:.4px;
+  }
+  #bigView .bv-brand .logo{ color:#eaf1fb; }
+  #bigView .bv-brand .sub{ font-size:11.5px; font-weight:500; color:#8ea4c8; letter-spacing:.2px; }
+  body.disc-mode #bigView .bv-brand,
+  body.bv-disc-embedded #bigView .bv-brand{ display:none !important; }
+
+  /* ===== 首页功能卡：方形封面 + 下方文字（P3 样式） ===== */
+  #bigView .bv-frow{ gap:18px; padding:2px 2px 14px; align-items:flex-start; }
+  #bigView .bv-fcard{
+    flex:0 0 170px !important; width:170px !important; height:auto !important;
+    background:transparent !important; border-radius:0 !important;
+    overflow:visible !important; display:flex !important; flex-direction:column !important;
+    position:relative;
+  }
+  #bigView .bv-fcard .thumb{
+    position:relative !important; inset:auto !important; flex:none !important;
+    width:100% !important; aspect-ratio:1/1; border-radius:12px; overflow:hidden;
+    background:#1a2029;
+  }
+  #bigView .bv-fcard .thumb img{ width:100% !important; height:100% !important; object-fit:cover; display:block; }
+  #bigView .bv-fcard .ft{
+    position:static !important; left:auto !important; right:auto !important; bottom:auto !important;
+    background:transparent !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+    padding:9px 2px 0 !important; max-height:none !important; overflow:visible !important;
+    display:block !important; text-align:left !important;
+  }
+  #bigView .bv-fcard .ft b{
+    display:block; font-size:13.5px; font-weight:600; line-height:1.35; margin:0 0 2px;
+    color:#eef3fa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #bigView .bv-fcard .ft .tip{
+    display:block !important; font-size:11.5px; line-height:1.4; color:#93a4bd;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #bigView .bv-fcard:hover .thumb img{ transform:scale(1.03); }
+  #bigView .bv-fcard .thumb img{ transition:transform .28s ease; }
+
+  /* ===== 首页卡片文字：浅色主题适配（P3 风格：无底框、深色字） ===== */
+  #bigView .bv-frow .bv-fcard .thumb{ box-shadow:none !important; }
+  #bigView .bv-frow .bv-fcard .ft{
+    background:transparent !important;
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+    box-shadow:none !important; border-radius:0 !important;
+    color:#1b2430 !important;
+    padding:9px 2px 0 !important;
+  }
+  #bigView .bv-frow .bv-fcard .ft b{
+    color:#18222e !important;
+    font-size:13.5px !important; font-weight:600 !important;
+    line-height:1.35 !important; margin:0 0 2px !important;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #bigView .bv-frow .bv-fcard .ft .tip{
+    color:#6b7487 !important;
+    font-size:11.5px !important; line-height:1.4 !important;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #bigView .bv-frow .bv-fcard:hover .ft{ background:transparent !important; }
+
+  /* ===== 大视口放大 & 三列铺满 ===== */
+  #bigView .bv-brand{ height:52px !important; padding:0 26px !important; }
+  #bigView .bv-brand .logo{ font-size:17px !important; }
+  #bigView .bv-home{ padding:10px 26px 34px !important; }
+  #bigView .bv-sec, #bigView .bv-sec2{ margin:30px 0 16px !important; gap:12px !important; }
+  #bigView .bv-sec .t, #bigView .bv-sec2 .t{ font-size:21px !important; }
+  #bigView .bv-sec .m, #bigView .bv-sec2 .m{ font-size:13px !important; }
+
+  /* 首页功能卡（P3 风格）放大 */
+  #bigView .bv-frow{ gap:22px !important; padding:2px 2px 16px !important; }
+  #bigView .bv-fcard{ flex:0 0 188px !important; width:188px !important; }
+  #bigView .bv-frow .bv-fcard .thumb{ border-radius:14px !important; }
+  #bigView .bv-frow .bv-fcard .ft{ padding:10px 2px 0 !important; }
+  #bigView .bv-frow .bv-fcard .ft b{ font-size:15px !important; line-height:1.4 !important; }
+  #bigView .bv-frow .bv-fcard .ft .tip{ font-size:12.5px !important; line-height:1.45 !important; }
+
+  /* 新歌速递：三列铺满宽度，行更高 */
+  #bigView .bv-grid{ grid-template-columns:repeat(3, minmax(0,1fr)) !important; gap:6px 30px !important; }
+  #bigView .bv-song{ padding:9px 12px !important; border-radius:12px !important; gap:13px !important; }
+  #bigView .bv-song img{ width:48px !important; height:48px !important; border-radius:10px !important; }
+  #bigView .bv-song .n{ font-size:15px !important; line-height:1.35 !important; }
+  #bigView .bv-song .a{ font-size:12.5px !important; line-height:1.35 !important; margin-top:1px !important; }
+
+  /* 新专辑行：封面与文字放大 */
+  #bigView .bv-row{ gap:22px !important; padding:2px 2px 14px !important; }
+  #bigView .bv-cell{ width:200px !important; }
+  #bigView .bv-cell img{ border-radius:14px !important; }
+  #bigView .bv-cell .n{ font-size:14.5px !important; margin-top:10px !important; line-height:1.35 !important; }
+  #bigView .bv-cell .a{ font-size:12.5px !important; margin-top:2px !important; }
+
+  /* 左侧栏：搜索框与导航放大 */
+  #bigView .side-search input{ height:38px !important; font-size:13.5px !important; border-radius:19px !important; padding:0 15px !important; }
+  #bigView .side-search button{ height:38px !important; font-size:13.5px !important; border-radius:19px !important; padding:0 16px !important; }
+  #bigView .bv-nav{ font-size:14px !important; padding:10px 12px !important; border-radius:10px !important; }
+  #bigView .side-sec{ font-size:12px !important; }
+
+  /* 列表（歌曲/专辑/搜索/设置）整体放大 */
+  #bigView .bv-row[data-i]{ min-height:58px; }
+  #bigView .bv-row[data-i] img{ width:44px !important; height:44px !important; border-radius:9px !important; }
+  #bigView .bv-row[data-i] .name{ font-size:15px !important; }
+  #bigView .bv-row[data-i] .ar{ font-size:12.5px !important; }
+  #bigView .bv-row[data-i] .idx{ font-size:13px !important; }
+  #bigView .bv-main-head{ padding:18px 20px 10px !important; }
+  #bigView #bvMainTitle{ font-size:24px !important; }
+  #bigView #bvMainSub{ font-size:13px !important; }
+
+  /* ===== 新歌速递紧凑 & 分割线 ===== */
+  #bigView .bv-home .bv-sec2{
+    border-top:1px solid rgba(20,32,48,.12) !important;
+    padding-top:22px !important;
+    margin-top:26px !important;
+  }
+  #bigView .bv-home .bv-sec2 + .bv-grid,
+  #bigView .bv-home .bv-sec2 + .bv-row{
+    border-bottom:1px solid rgba(20,32,48,.12) !important;
+    padding-bottom:22px !important;
+  }
+  #bigView .bv-home .bv-grid{
+    display:flex !important;
+    flex-wrap:wrap !important;
+    align-items:flex-start !important;
+    gap:4px 24px !important;
+  }
+  #bigView .bv-home .bv-song{
+    flex:0 0 268px !important;
+    width:268px !important;
+    max-width:268px !important;
+    padding:6px 8px !important;
+    border-radius:10px !important;
+    gap:10px !important;
+  }
+  #bigView .bv-home .bv-song img{
+    width:40px !important;
+    height:40px !important;
+    border-radius:8px !important;
+  }
+  #bigView .bv-home .bv-song .n{ font-size:13.5px !important; line-height:1.3 !important; }
+  #bigView .bv-home .bv-song .a{ font-size:11.5px !important; line-height:1.3 !important; }
+
+  /* ===== 每首歌上下分割线（4 列列表，参考图风格） ===== */
+  #bigView .bv-home .bv-sec2{
+    border-top:0 !important; padding-top:0 !important; margin-top:24px !important;
+  }
+  #bigView .bv-home .bv-sec2 + .bv-grid,
+  #bigView .bv-home .bv-sec2 + .bv-row{
+    border-bottom:0 !important; padding-bottom:0 !important;
+  }
+  #bigView .bv-home .bv-grid{
+    display:grid !important;
+    grid-template-columns:repeat(4, minmax(0,1fr)) !important;
+    gap:0 30px !important;
+    border-top:1px solid rgba(20,32,48,.12) !important;
+    padding-top:0 !important;
+  }
+  #bigView .bv-home .bv-song{
+    width:auto !important; max-width:none !important; flex:none !important;
+    padding:11px 6px !important;
+    border-radius:0 !important;
+    border-bottom:1px solid rgba(20,32,48,.10) !important;
+    gap:12px !important;
+  }
+  #bigView .bv-home .bv-song:hover{ background:rgba(20,32,48,.045) !important; }
+  #bigView .bv-home .bv-song img{
+    width:44px !important; height:44px !important; border-radius:8px !important;
+  }
+  #bigView .bv-home .bv-song .n{ font-size:14.5px !important; line-height:1.35 !important; }
+  #bigView .bv-home .bv-song .a{ font-size:12px !important; line-height:1.35 !important; }
+
+  /* ===== unslop 排版规范统一（4px 间距 / 字阶 / 字重 / 圆角 / 分割线） ===== */
+  /* 品牌栏：高度 56，文字 17/600 */
+  #bigView .bv-brand{ height:56px !important; padding:0 28px !important; gap:8px !important; }
+  #bigView .bv-brand .logo{ font-size:17px !important; font-weight:600 !important; letter-spacing:0 !important; color:#111827 !important; }
+
+  /* 侧栏：244 宽、16 内边距；导航行高 36、圆角 8、间隔 2 */
+  #bigView .bv-side{ width:244px !important; flex:0 0 244px !important; padding:16px 12px !important; gap:0 !important; }
+  #bigView .side-search{ gap:8px !important; margin-bottom:16px !important; }
+  #bigView .side-search input{ height:36px !important; border-radius:9px !important; font-size:13px !important; padding:0 12px !important; }
+  #bigView .side-search button{ height:36px !important; border-radius:9px !important; font-size:13px !important; font-weight:500 !important; padding:0 12px !important; }
+  #bigView .side-sec, #bigView .bv-side-title{ font-size:12px !important; font-weight:400 !important; color:#6b7487 !important; letter-spacing:0 !important; margin:24px 8px 8px !important; }
+  #bigView .bv-nav{ font-size:14px !important; font-weight:400 !important; padding:0 12px !important; height:36px !important; line-height:36px !important; border-radius:8px !important; margin:0 0 2px !important; }
+  #bigView .bv-nav.on{ background:rgba(47,124,246,.14) !important; color:#1d5fd0 !important; font-weight:500 !important; }
+
+  /* 主页：页边 28，模块间距 32/16 */
+  #bigView .bv-home{ padding:20px 28px 40px !important; }
+  #bigView .bv-home .bv-sec, #bigView .bv-home .bv-sec2{ margin:32px 0 16px !important; gap:8px !important; }
+  #bigView .bv-home .bv-sec .t, #bigView .bv-home .bv-sec2 .t{ font-size:20px !important; font-weight:500 !important; letter-spacing:0 !important; color:#111827 !important; }
+  #bigView .bv-home .bv-sec .m, #bigView .bv-home .bv-sec2 .m{ font-size:13px !important; font-weight:400 !important; color:#6b7487 !important; }
+
+  /* 功能卡：方形封面 + 下方标题，圆角 14，无 hover 缩放，文字 14/12 */
+  #bigView .bv-frow{ gap:20px !important; padding:0 0 4px !important; }
+  #bigView .bv-frow .bv-fcard{ flex:0 0 176px !important; width:176px !important; }
+  #bigView .bv-frow .bv-fcard .thumb{ border-radius:14px !important; }
+  #bigView .bv-frow .bv-fcard .thumb img{ transition:none !important; }
+  #bigView .bv-frow .bv-fcard:hover .thumb img{ transform:none !important; }
+  #bigView .bv-frow .bv-fcard .ft{ padding:10px 0 0 !important; }
+  #bigView .bv-frow .bv-fcard .ft b{ font-size:14px !important; font-weight:500 !important; line-height:20px !important; margin:0 0 2px !important; color:#111827 !important; }
+  #bigView .bv-frow .bv-fcard .ft .tip{ font-size:12px !important; font-weight:400 !important; line-height:16px !important; color:#6b7487 !important; }
+
+  /* 新歌列表：4 列，行高统一 64，上下 1px 发丝线，名字 14/500 歌手 12/400 */
+  #bigView .bv-home .bv-grid{ gap:0 28px !important; border-top:1px solid rgba(17,24,39,.08) !important; }
+  #bigView .bv-home .bv-song{ height:64px !important; padding:0 8px !important; gap:12px !important; border-radius:8px !important; border-bottom:1px solid rgba(17,24,39,.08) !important; }
+  #bigView .bv-home .bv-song img{ width:44px !important; height:44px !important; border-radius:8px !important; flex:0 0 44px !important; }
+  #bigView .bv-home .bv-song .n{ font-size:14px !important; font-weight:500 !important; line-height:20px !important; color:#111827 !important; }
+  #bigView .bv-home .bv-song .a{ font-size:12px !important; font-weight:400 !important; line-height:16px !important; color:#6b7487 !important; }
+  #bigView .bv-home .bv-song:hover{ background:rgba(17,24,39,.04) !important; }
+
+  /* 新专辑：封面 184，圆角 14，标题 14/500 作者 12/400 */
+  #bigView .bv-home .bv-row{ gap:20px !important; padding:0 0 4px !important; }
+  #bigView .bv-home .bv-cell{ width:184px !important; }
+  #bigView .bv-home .bv-cell img{ border-radius:14px !important; }
+  #bigView .bv-home .bv-cell .n{ font-size:14px !important; font-weight:500 !important; line-height:20px !important; margin-top:10px !important; color:#111827 !important; }
+  #bigView .bv-home .bv-cell .a{ font-size:12px !important; font-weight:400 !important; line-height:16px !important; margin-top:2px !important; color:#6b7487 !important; }
+
+  /* 列表页/歌单页：行高 56、圆角 8、名字 14/500、副标题 12/400 */
+  #bigView .bv-main-head{ padding:20px 28px 12px !important; }
+  #bigView #bvMainTitle{ font-size:26px !important; font-weight:500 !important; letter-spacing:0 !important; }
+  #bigView #bvMainSub{ font-size:13px !important; font-weight:400 !important; }
+  #bigView .bv-row[data-i]{ min-height:56px !important; height:56px !important; padding:0 10px !important; border-radius:8px !important; gap:12px !important; }
+  #bigView .bv-row[data-i] img{ width:40px !important; height:40px !important; border-radius:8px !important; flex:0 0 40px !important; }
+  #bigView .bv-row[data-i] .name{ font-size:14px !important; font-weight:500 !important; line-height:20px !important; }
+  #bigView .bv-row[data-i] .ar{ font-size:12px !important; font-weight:400 !important; line-height:16px !important; }
+  #bigView .bv-row[data-i] .idx{ font-size:12px !important; font-variant-numeric:tabular-nums; color:#6b7487 !important; }
+  #bigView .srch-tab{ height:32px !important; border-radius:8px !important; font-size:13px !important; font-weight:400 !important; padding:0 14px !important; }
+  #bigView .srch-tab.on{ font-weight:500 !important; }
+
+  /* 数字统一等宽 */
+  #bigView .bv-home .bv-fcard .tip, #bigView .bv-home .bv-song .a{ font-variant-numeric:tabular-nums; }
+
+  /* ===== 新歌列表响应式列数（窄窗口不再挤压裁切） ===== */
+  #bigView .bv-home .bv-song .mt{ min-width:0 !important; overflow:hidden !important; }
+  #bigView .bv-home .bv-song .n,
+  #bigView .bv-home .bv-song .a{ max-width:100% !important; }
+  #bigView .bv-home .bv-sec, #bigView .bv-home .bv-sec2{ flex-wrap:wrap !important; row-gap:4px !important; }
+  @media (max-width:1500px){
+    #bigView .bv-home .bv-grid{ grid-template-columns:repeat(3, minmax(0,1fr)) !important; gap:0 24px !important; }
+  }
+  @media (max-width:1150px){
+    #bigView .bv-home .bv-grid{ grid-template-columns:repeat(2, minmax(0,1fr)) !important; gap:0 20px !important; }
+  }
+  @media (max-width:820px){
+    #bigView .bv-home .bv-grid{ grid-template-columns:minmax(0,1fr) !important; }
+  }
+
+  /* ===== 大视口纯白（去磨砂） ===== */
+  #bigView{
+    background:#ffffff !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+    border:1px solid rgba(17,24,39,.08) !important;
+    box-shadow:none !important;
+  }
+  #bigView .bv-side{
+    background:#ffffff !important;
+    border-right:1px solid rgba(17,24,39,.08) !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  #bigView .bv-foot{
+    background:#ffffff !important;
+    border-top:1px solid rgba(17,24,39,.08) !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  #bigView .bv-topbar,
+  #bigView .bv-main-head,
+  #bigView .bv-home,
+  #bigView .bv-body,
+  #bigView .bv-main{
+    background:transparent !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  #bigView #discView.in-bv{
+    background:#ffffff !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+  #bigView #discView.in-bv .dv-stage,
+  #bigView #discView.in-bv .dv-panel{
+    background:#ffffff !important;
+  }
 </style>
 
 </head>
@@ -6526,8 +6812,9 @@ async function playSong(song) {
     // /song/url/v1 音质控制更细，但有些部署环境（例如腾讯云函数）缺少解锁模块，
     // 这个接口会直接 404，所以下面还有一层老接口兜底。
     // 后端若没有 /song/url/v1 会一直 404，这里记住失败状态，之后直接用老接口
-  if (window.__noUrlV1) throw new Error('skip /song/url/v1');
-  const data = await requestAPI('/song/url/v1', { id: song.id, level: 'exhigh' }, { retry: 2 });
+  /* 当前后端部署没有实现 /song/url/v1（固定 404），直接走老接口，避免无谓请求 */
+  throw new Error('skip /song/url/v1');
+  const data = await requestAPI('/song/url/v1', { id: song.id, level: 'exhigh' }, { retry: 0 });
     url = (data.data && data.data[0] && data.data[0].url) || '';
   } catch (err) {
     if (err && /HTTP 404/.test(String(err.message || err))) window.__noUrlV1 = true;
@@ -7309,6 +7596,8 @@ function alRenderLyrics() {
   if (!box) return;
   __alLines = []; __alActive = -99;
   box.innerHTML = '';
+  /* 重新渲染时清掉旧的 translateY，否则重开/切换翻译后当前句可能被顶出可视区 */
+  try { box.style.transform = ''; } catch (e) {}
   const list = (typeof currentLyrics !== 'undefined' && currentLyrics) ? currentLyrics : [];
   if (!list.length) {
     const d = document.createElement('div');
@@ -7986,6 +8275,7 @@ function alClose() {
   const v = alEl('alView');
   if (v) v.classList.remove('show');
   if (__alTimer) { clearInterval(__alTimer); __alTimer = null; }
+  try { const lb = alEl('alLyrics'); if (lb) lb.style.transform = ''; } catch (e) {}
   document.body.classList.remove('al-on');
   try { alBgDestroyVideo(); alBgSetVideoVisible(false); __alBgSongKey = ''; } catch (e) {}
   try { alCoverDestroyVideo(); } catch (e) {}
@@ -8076,6 +8366,14 @@ function setAppleLyric(on) {
     if (cb) cb.checked = !hidden;
     syncTransBtn();
     try { savePresets(); } catch (err) {}
+    /* 翻译显示/隐藏会改变行高：重建并立即对齐当前句，避免歌词消失到下一句才出现 */
+    try {
+      if (document.body.classList.contains('al-on') && typeof alRenderLyrics === 'function') {
+        setTimeout(function () {
+          try { alRenderLyrics(); alSync(); alStartFillLoop(); } catch (e) {}
+        }, 0);
+      }
+    } catch (e) {}
   }
   function bindTransBtn() {
     const b = document.getElementById('alTransBtn');
@@ -9394,6 +9692,7 @@ $('ui').addEventListener('change', () => {
   /* ---------- 2.1 重建内部结构（保留 footer 播放条与所有既有 id） ---------- */
   function build() {
     big.innerHTML = `
+      <div class="bv-brand"><span class="logo">NOISE-FREE 无噪</span></div>
       <div class="bv-body">
         <aside class="bv-side">
           <div class="side-search">
@@ -10234,6 +10533,9 @@ $('ui').addEventListener('change', () => {
   /* ---------- 2.8b Apple Music 高清封面 ---------- */
   /* iTunes Search API 支持 JSONP（callback 参数），所以不需要后端代理，也不受 CORS 限制 */
   function itunesJSONP(url) {
+    /* CSP 的 script-src 不允许 itunes.apple.com，JSONP 必定被拦截；
+       动态封面现在全部走后端 /search?apple_artwork=1，这里直接返回空 */
+    return Promise.resolve(null);
     return new Promise(function (resolve) {
       const cb = '__it_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
       const sc = document.createElement('script');
