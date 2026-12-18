@@ -42,6 +42,46 @@ function applePickVideo(text) {
   return null
 }
 
+function applePickMeta(html) {
+  const out = { collectionName: '', artistName: '' };
+  if (!html) return out;
+  const unq = function (v) { try { return JSON.parse('"' + v + '"') } catch (e) { return String(v || '') } };
+  try {
+    const a = html.match(/"artistName"\s*:\s*"((?:[^"\\]|\\.)*)"/)
+    const c = html.match(/"collectionName"\s*:\s*"((?:[^"\\]|\\.)*)"/)
+    if (a) out.artistName = unq(a[1])
+    if (c) out.collectionName = unq(c[1])
+  } catch (e) {}
+  if (out.artistName && out.collectionName) return out;
+  try {
+    const ld = html.match(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/i)
+    if (ld) {
+      const j = JSON.parse(ld[1])
+      const arr = Array.isArray(j) ? j : (j['@graph'] || [j])
+      for (const node of arr) {
+        if (!node || typeof node !== 'object') continue
+        const type = String(node['@type'] || '')
+        if (!/MusicAlbum|MusicRecording|MusicPlaylist/i.test(type)) continue
+        const by = node.byArtist
+        const ar = Array.isArray(by) ? by.map(function (x) { return x && x.name }).filter(Boolean).join(' / ') : (by && by.name)
+        if (!out.artistName && ar) out.artistName = String(ar)
+        if (!out.collectionName && node.name) out.collectionName = String(node.name)
+        if (out.artistName && out.collectionName) break
+      }
+    }
+  } catch (e) {}
+  if (!out.artistName || !out.collectionName) {
+    try {
+      const og = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+      if (og) {
+        const mm = og[1].match(/^(.*?)\s+by\s+(.*?)\s+on Apple Music/i)
+        if (mm && !out.collectionName) out.collectionName = mm[1]
+      }
+    } catch (e) {}
+  }
+  return out;
+}
+
 async function appleSearchAlbum(term, country) {
   const url = 'https://itunes.apple.com/search?media=music&entity=album&limit=10&country=' + country +
     '&term=' + encodeURIComponent(term)
@@ -91,6 +131,10 @@ async function appleLookupAlbum(id, sf, token) {
     if (page && page.body) {
       out.animated = applePickVideo(page.body)
       if (out.animated) out.source = 'html'
+      /* 从专辑页 HTML 提取歌手/专辑名，前端用来校验是否真的是这首歌 */
+      const meta = applePickMeta(page.body)
+      if (!out.collectionName && meta.collectionName) out.collectionName = meta.collectionName
+      if (!out.artistName && meta.artistName) out.artistName = meta.artistName
     }
   }
   return out
@@ -102,10 +146,14 @@ async function appleArtwork(query) {
   const term = String(query.term || '').trim()
   const token = process.env.APPLE_MUSIC_TOKEN || ''
 
+  let searchArtist = ''
+  let searchCollection = ''
   if (!id && term) {
     const hit = await appleSearchAlbum(term, sf === 'auto' ? 'us' : sf)
     if (!hit) return { code: 200, animated: null, static: null, hint: 'iTunes 没搜到这张专辑', hasToken: !!token }
     id = String(hit.collectionId)
+    searchArtist = hit.artistName || ''
+    searchCollection = hit.collectionName || ''
     if (!query.sf) sf = (hit.country || 'us').toLowerCase()
   }
   if (!id) return { code: 400, message: 'missing id or term', hasToken: !!token, tokenLen: token.length }
@@ -125,8 +173,8 @@ async function appleArtwork(query) {
     code: 200,
     id: id,
     sf: best.sf,
-    collectionName: best.collectionName || '',
-    artistName: best.artistName || '',
+    collectionName: best.collectionName || searchCollection || '',
+    artistName: best.artistName || searchArtist || '',
     animated: best.animated || null,
     static: best.static || null,
     source: best.source || '',
