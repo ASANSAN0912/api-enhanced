@@ -6951,12 +6951,7 @@ async function playSong(song) {
       if (!lyrics.length && lrcText) lyrics = parseLRC(lrcText);
       if (tlyricText) trans = parseLRC(tlyricText);
 
-      if (trans.length > 0) {
-        lyrics.forEach(line => {
-          const match = trans.find(t => Math.abs(t.time - line.time) < 0.3);
-          if (match) line.translation = match.text;
-        });
-      }
+      if (trans.length > 0) mergeLyricTranslation(lyrics, trans);
     }
     if (currentSong && String(currentSong.id) === String(song.id)) renderLyrics(lyrics);
   } catch (err) {
@@ -7013,6 +7008,34 @@ function parseLRC(text) {
     }
   }
   result.sort((a, b) => a.time - b.time); return result;
+}
+
+/* 翻译行对齐：先精确匹配，再宽松匹配，最后按行序兜底（避免偶发翻译丢失） */
+function mergeLyricTranslation(lyrics, trans) {
+  if (!lyrics || !lyrics.length || !trans || !trans.length) return;
+  const used = new Array(trans.length).fill(false);
+  const matchPass = function (maxDiff) {
+    lyrics.forEach(function (line) {
+      if (line.translation) return;
+      let best = -1, bestD = maxDiff;
+      for (let k = 0; k < trans.length; k++) {
+        if (used[k]) continue;
+        if (!trans[k].text) continue;
+        const d = Math.abs((trans[k].time || 0) - (line.time || 0));
+        if (d <= bestD) { bestD = d; best = k; }
+      }
+      if (best >= 0) { used[best] = true; line.translation = trans[best].text; }
+    });
+  };
+  matchPass(0.3);   /* 原逻辑：精确匹配 */
+  matchPass(1.5);   /* 稍有偏差 */
+  matchPass(4.0);   /* 翻译时间戳偏差较大（如 YRC 逐字时间） */
+  /* 行数一致时按顺序兜底补齐 */
+  if (lyrics.length === trans.length) {
+    lyrics.forEach(function (line, i) {
+      if (!line.translation && trans[i] && trans[i].text) line.translation = trans[i].text;
+    });
+  }
 }
 
 function parseYRC(text) {
