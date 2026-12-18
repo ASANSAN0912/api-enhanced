@@ -3701,7 +3701,7 @@ body.bv-disc-embedded #discView{
 
 <script>
 "use strict";
-window.__BUILD = 'QR-v3-20261129-3dfix';
+window.__BUILD = 'nf-20261218-logout2';
 if (/[?&]debug=1/.test(location.search)) console.log('[BUILD]', window.__BUILD);
 
 const SMALL_REL = 0.35;
@@ -6362,28 +6362,31 @@ async function toggleLike() {
 }
 
 function doLogout() {
-  currentCookie = '';
-  currentUser = null;
-  localStorage.removeItem('ncm_cookie');
-  localStorage.removeItem('ncm_user');
-  likedIds.clear();
-  likedSongs = [];
-  likedLoaded = false;
-  const panel = $('likedPanel');
-  if (panel) { panel.classList.remove('open'); panel.innerHTML = ''; }
-  const btn = $('toggleLikedBtn');
-  if (btn) btn.textContent = '我喜欢的音乐';
-  updateUserUI();
-  updateLikeBtn();
-  setPlayerStatus('已退出登录');
-  try { if (window.__bvRenderUser) window.__bvRenderUser(); } catch (e) {}
+  window.__logoutLog = window.__logoutLog || [];
+  const lg = function (m) { try { window.__logoutLog.push({ t: Date.now(), m: String(m) }); if (window.__logoutLog.length > 30) window.__logoutLog.shift(); } catch (e) {} };
+  lg('start cookie=' + (!!currentCookie) + ' user=' + (currentUser && currentUser.nickname || ''));
+  try { currentCookie = ''; } catch (e) {}
+  try { currentUser = null; } catch (e) {}
+  try { localStorage.removeItem('ncm_cookie'); } catch (e) {}
+  try { localStorage.removeItem('ncm_user'); } catch (e) {}
+  try { likedIds.clear(); } catch (e) {}
+  try { likedSongs = []; } catch (e) {}
+  try { likedLoaded = false; } catch (e) {}
+  try { const panel = $('likedPanel'); if (panel) { panel.classList.remove('open'); panel.innerHTML = ''; } } catch (e) {}
+  try { const btn = $('toggleLikedBtn'); if (btn) btn.textContent = '我喜欢的音乐'; } catch (e) {}
+  try { updateUserUI(); } catch (e) { lg('updateUserUI err ' + e); }
+  try { updateLikeBtn(); } catch (e) { lg('updateLikeBtn err ' + e); }
+  try { setPlayerStatus('已退出登录'); } catch (e) {}
+  try { if (window.__bvRenderUser) window.__bvRenderUser(); } catch (e) { lg('renderUser err ' + e); }
   try {
     const dv = document.getElementById('discView');
     if (dv && (dv.classList.contains('show') || dv.classList.contains('in-bv'))) {
       if (typeof DV !== 'undefined') { DV.groups = []; DV.activeGroup = -1; }
       if (typeof dvLoadLibrary === 'function') dvLoadLibrary();
     }
-  } catch (e) {}}
+  } catch (e) {}
+  lg('done side=' + String((document.querySelector('#bvUser') || {}).innerText || '').replace(/\n/g, '/').slice(0, 20));
+}
 try { window.__ncmLogout = doLogout; } catch (e) {}
 /* 硬兜底：window 捕获阶段直接识别退出按钮，任何代理/stopPropagation 都拦不住 */
 window.addEventListener('click', function (e) {
@@ -6391,6 +6394,7 @@ window.addEventListener('click', function (e) {
   if (!t || !t.closest) return;
   var b = t.closest('[data-logout], [data-act="logout"], .bv-btn[title="退出登录"]');
   if (!b) return;
+  try { window.__logoutLog = window.__logoutLog || []; window.__logoutLog.push({ t: Date.now(), m: 'window-capture-click ' + (t.tagName || '') + '.' + String(t.className || '').slice(0, 20) }); } catch (x) {}
   try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
   try { if (typeof window.__ncmLogout === 'function') window.__ncmLogout(); } catch (x) {}
 }, true);
