@@ -181,6 +181,9 @@ async function appleArtwork(query) {
     hasToken: !!token,
     tokenLen: token.length,
     tries: tries,
+    hitArtist: searchArtist,
+    hitCollection: searchCollection,
+    ver: 'apple-art-meta-2',
     hint: best.animated ? '' : '未找到动态封面：该专辑可能没有 animated artwork，或 token 已过期'
   }
 }
