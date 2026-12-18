@@ -6393,7 +6393,15 @@ window.addEventListener('pointerdown', function (e) {
   var t = e.target;
   if (!t || !t.closest) return;
   var b = t.closest('[data-logout], [data-act="logout"], .bv-btn[title="退出登录"]');
-  if (!b) return;
+  if (!b) {
+    /* 登录按钮同样在 pointerdown 阶段响应，避免鼠标 click 丢失 */
+    var lgn = t.closest('[data-act="login"]');
+    if (lgn) {
+      try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
+      try { if (typeof openLoginModal === 'function') openLoginModal(); } catch (x) {}
+    }
+    return;
+  }
   try { window.__logoutLog = window.__logoutLog || []; window.__logoutLog.push({ t: Date.now(), m: 'pointerdown-capture' }); } catch (x) {}
   try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
   var now = Date.now();
@@ -9960,6 +9968,13 @@ $('ui').addEventListener('change', () => {
         lb.onclick = function (ev) {
           try { ev.preventDefault(); ev.stopPropagation(); } catch (x) {}
           try { if (typeof window.__ncmLogout === 'function') window.__ncmLogout(); } catch (x) {}
+        };
+      }
+      var lbLogin = box.querySelector('[data-act="login"]');
+      if (lbLogin) {
+        lbLogin.onclick = function (ev) {
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (x) {}
+          try { if (typeof openLoginModal === 'function') openLoginModal(); } catch (x) {}
         };
       }
     } catch (e) {}
