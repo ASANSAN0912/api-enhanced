@@ -3161,6 +3161,23 @@ body.bv-disc-embedded #discView{
     flex:0 0 auto !important;
   }
   #bigView .bv-side-foot{ flex:0 0 auto !important; }
+
+  /* ===== 侧栏歌单列表：不压缩、可滚动（歌单多时不重叠） ===== */
+  #bigView .side-playlists{
+    flex:0 0 auto !important;
+    min-height:0 !important;
+    overflow:visible !important;
+    gap:2px !important;
+    padding-right:2px !important;
+  }
+  #bigView .side-playlists .side-pill{
+    flex:0 0 auto !important;
+    height:32px !important;
+    min-height:32px !important;
+    line-height:32px !important;
+  }
+  #bigView .side-playlists::-webkit-scrollbar{ width:5px; }
+  #bigView .side-playlists::-webkit-scrollbar-thumb{ background:rgba(17,24,39,.16); border-radius:3px; }
 </style>
 
 </head>
