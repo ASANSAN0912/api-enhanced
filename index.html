@@ -3149,6 +3149,18 @@ body.bv-disc-embedded #discView{
   body.electron-app #bigView .bv-brand .logo{ font-size:16px !important; }
   /* 避免品牌文字被窗口拖拽条区域盖住：抬到可视区中间 */
   body.electron-app #bigView .bv-brand{ align-items:center !important; }
+
+  /* ===== 侧栏底部用户区 sticky，任何高度都不会被挤出/压在 footer 下 ===== */
+  #bigView .bv-side{ overflow-y:auto !important; }
+  #bigView .side-user{
+    position:sticky !important;
+    bottom:0 !important;
+    z-index:3 !important;
+    background:#ffffff !important;
+    padding:8px 0 !important;
+    flex:0 0 auto !important;
+  }
+  #bigView .bv-side-foot{ flex:0 0 auto !important; }
 </style>
 
 </head>
@@ -6349,7 +6361,7 @@ async function toggleLike() {
   }
 }
 
-$('logoutBtn').addEventListener('click', () => {
+function doLogout() {
   currentCookie = '';
   currentUser = null;
   localStorage.removeItem('ncm_cookie');
@@ -6371,8 +6383,19 @@ $('logoutBtn').addEventListener('click', () => {
       if (typeof DV !== 'undefined') { DV.groups = []; DV.activeGroup = -1; }
       if (typeof dvLoadLibrary === 'function') dvLoadLibrary();
     }
-  } catch (e) {}
-});
+  } catch (e) {}}
+try { window.__ncmLogout = doLogout; } catch (e) {}
+/* 硬兜底：window 捕获阶段直接识别退出按钮，任何代理/stopPropagation 都拦不住 */
+window.addEventListener('click', function (e) {
+  var t = e.target;
+  if (!t || !t.closest) return;
+  var b = t.closest('[data-logout], [data-act="logout"], .bv-btn[title="退出登录"]');
+  if (!b) return;
+  try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
+  try { if (typeof window.__ncmLogout === 'function') window.__ncmLogout(); } catch (x) {}
+}, true);
+const __logoutBtnEl = $('logoutBtn');
+if (__logoutBtnEl) __logoutBtnEl.addEventListener('click', function (e) { try { if (e) e.preventDefault(); } catch (x) {} doLogout(); });
 
 /* ---------- 风控提示框 ---------- */
 function showRiskBox(text) {
@@ -9911,10 +9934,20 @@ $('ui').addEventListener('change', () => {
         '<div class="user-status">登录后同步歌单</div></div>' +
         '<button class="login-btn" type="button" data-act="login">登录</button>';
     }
+    /* 给退出按钮直接挂 onclick：绕开所有事件代理/捕获拦截 */
+    try {
+      var lb = box.querySelector('[data-logout], [data-act="logout"]');
+      if (lb) {
+        lb.__directLogout = 1;
+        lb.onclick = function (ev) {
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (x) {}
+          try { if (typeof window.__ncmLogout === 'function') window.__ncmLogout(); } catch (x) {}
+        };
+      }
+    } catch (e) {}
   }
 
   try { window.__bvRenderUser = renderUser; } catch (e) {}
-
   /* 根据"你喜欢的歌"做推荐：
      ① /recommend/songs（每日推荐，按口味算）
      ② 拿一首喜欢的歌走 /simi/song（相似歌曲，间接也是口味推荐）
