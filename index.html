@@ -6364,6 +6364,14 @@ $('logoutBtn').addEventListener('click', () => {
   updateUserUI();
   updateLikeBtn();
   setPlayerStatus('已退出登录');
+  try { if (window.__bvRenderUser) window.__bvRenderUser(); } catch (e) {}
+  try {
+    const dv = document.getElementById('discView');
+    if (dv && (dv.classList.contains('show') || dv.classList.contains('in-bv'))) {
+      if (typeof DV !== 'undefined') { DV.groups = []; DV.activeGroup = -1; }
+      if (typeof dvLoadLibrary === 'function') dvLoadLibrary();
+    }
+  } catch (e) {}
 });
 
 /* ---------- 风控提示框 ---------- */
@@ -7745,6 +7753,13 @@ function alBgMatchApple(meta, data) {
   const wantAlbum = String(meta.album || '').trim();
   const gotAlbum = String(data.collectionName || '').trim();
 
+  /* 去掉 Deluxe / Tour / Single / Pack / Edition 等版本后缀再比较专辑 */
+  const stripEdition = function (x) {
+    return String(x || '')
+      .replace(/\([^)]*(deluxe|tour|single|pack|edition|version|bonus|remaster|expanded|special|live|acoustic)[^)]*\)/gi, '')
+      .replace(/(-|–|—|\|\/)\s*(the\s+)?(deluxe|tour|single|pack|edition|version|bonus|remaster|expanded|special).*$/i, '')
+      .trim();
+  };
   const parts = function (str) {
     return String(str).split(/[\/&,、·;；]+/).map(alNormKey).filter(Boolean);
   };
@@ -7754,6 +7769,7 @@ function alBgMatchApple(meta, data) {
     return x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0;
   };
 
+  /* 1) 歌手：两边都有时必须匹配（这是拦住同名翻唱/同名专辑的关键） */
   let artistOk = true;
   if (wantArtist && gotArtist) {
     artistOk = false;
@@ -7765,13 +7781,15 @@ function alBgMatchApple(meta, data) {
         if (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) { artistOk = true; break; }
       }
     }
+    if (artistOk) return true;   /* 歌手对上就通过，专辑版本差异不再误杀 */
+    return false;                /* 歌手对不上：直接拒绝（USHER vs Viexen 这类） */
   }
 
-  /* 专辑名能拿到时必须匹配，避免同歌手不同专辑/翻唱合集误配 */
-  let albumOk = true;
-  if (wantAlbum && gotAlbum) albumOk = similar(wantAlbum, gotAlbum);
-
-  return artistOk && albumOk;
+  /* 2) 歌手信息缺失时，用专辑名兜底校验 */
+  if (wantAlbum && gotAlbum) {
+    return similar(stripEdition(wantAlbum), stripEdition(gotAlbum));
+  }
+  return true;
 }
 
 function alBgFetchAnimated(song) {
@@ -9895,6 +9913,8 @@ $('ui').addEventListener('change', () => {
     }
   }
 
+  try { window.__bvRenderUser = renderUser; } catch (e) {}
+
   /* 根据"你喜欢的歌"做推荐：
      ① /recommend/songs（每日推荐，按口味算）
      ② 拿一首喜欢的歌走 /simi/song（相似歌曲，间接也是口味推荐）
@@ -10423,6 +10443,9 @@ $('ui').addEventListener('change', () => {
           e.preventDefault(); e.stopPropagation();
           const btn = $('logoutBtn');
           if (btn) btn.click();
+          /* 捕获阶段已 stopPropagation，下面的气泡处理器不会再跑，这里手动刷新侧栏用户区 */
+          try { setTimeout(renderUser, 0); } catch (err) {}
+          try { if (typeof window.__bvRenderUser === 'function') window.__bvRenderUser(); } catch (err) {}
         }
       }, true);
     }
