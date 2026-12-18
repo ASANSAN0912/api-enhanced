@@ -6388,6 +6388,20 @@ function doLogout() {
   lg('done side=' + String((document.querySelector('#bvUser') || {}).innerText || '').replace(/\n/g, '/').slice(0, 20));
 }
 try { window.__ncmLogout = doLogout; } catch (e) {}
+/* 最早期兜底：pointerdown 就执行退出（避免 mouseup 丢失/文本选择导致 click 不触发） */
+window.addEventListener('pointerdown', function (e) {
+  var t = e.target;
+  if (!t || !t.closest) return;
+  var b = t.closest('[data-logout], [data-act="logout"], .bv-btn[title="退出登录"]');
+  if (!b) return;
+  try { window.__logoutLog = window.__logoutLog || []; window.__logoutLog.push({ t: Date.now(), m: 'pointerdown-capture' }); } catch (x) {}
+  try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
+  var now = Date.now();
+  if (window.__logoutAt && now - window.__logoutAt < 600) return;
+  window.__logoutAt = now;
+  try { if (typeof window.__ncmLogout === 'function') window.__ncmLogout(); } catch (x) {}
+}, true);
+
 /* 硬兜底：window 捕获阶段直接识别退出按钮，任何代理/stopPropagation 都拦不住 */
 window.addEventListener('click', function (e) {
   var t = e.target;
