@@ -3178,6 +3178,61 @@ body.bv-disc-embedded #discView{
   }
   #bigView .side-playlists::-webkit-scrollbar{ width:5px; }
   #bigView .side-playlists::-webkit-scrollbar-thumb{ background:rgba(17,24,39,.16); border-radius:3px; }
+
+  /* ===== 间距体系 v2（4px 网格 + 亲密性 + 视觉间距合并） ===== */
+  /* 基数：4 / 8 / 12 / 16 / 24 / 32
+     页边距 24 · 组间距 32 · 标题到内容 8~12 · 卡片间距 16 · 标题到副标题 8 · 图文间距 4~12 */
+
+  /* ---- 顶部品牌栏：页边距 24 ---- */
+  #bigView .bv-brand{ height:56px !important; padding:0 24px !important; }
+  body.electron-app #bigView .bv-brand{ height:44px !important; padding:0 24px !important; }
+
+  /* ---- 侧栏：宽 240，内边距 16/12，所有间距落在 4px 网格 ---- */
+  #bigView .bv-side{ width:240px !important; flex:0 0 240px !important; padding:16px 12px !important; }
+  #bigView .side-search{ gap:8px !important; margin-bottom:16px !important; }
+  #bigView .side-sec, #bigView .bv-side-title{ margin:24px 8px 8px !important; }
+  #bigView .bv-nav{ height:36px !important; line-height:36px !important; padding:0 12px !important; margin:0 0 2px !important; }
+  #bigView .side-playlists{ gap:2px !important; }
+  #bigView .side-playlists .side-pill{ height:32px !important; min-height:32px !important; line-height:32px !important; }
+  #bigView .side-user{ margin-top:8px !important; padding:8px 0 !important; }
+  #bigView .bv-side-foot{ margin-top:8px !important; padding-top:8px !important; }
+
+  /* ---- 主区：页边距 24 ---- */
+  #bigView .bv-topbar{ padding:12px 24px 8px !important; gap:12px !important; }
+  #bigView .bv-main-head{ padding:16px 24px 8px !important; gap:8px !important; }
+  #bigView .bv-home{ padding:16px 24px 32px !important; }
+
+  /* ---- 分区标题：组间距 32，标题→副标题 8，标题→内容 8（由内容自身内边距补足） ---- */
+  #bigView .bv-home .bv-sec,
+  #bigView .bv-home .bv-sec2{ margin:32px 0 8px !important; gap:8px !important; }
+  #bigView .bv-home .bv-frow + .bv-sec2,
+  #bigView .bv-home .bv-grid + .bv-sec2,
+  #bigView .bv-home .bv-row + .bv-sec2{ margin-top:32px !important; }
+  /* 卡片行无内边距，补 4 让视觉间距到 12；歌单行有 12 内边距，不再额外加 */
+  #bigView .bv-home .bv-sec2 + .bv-row{ margin-top:4px !important; }
+  #bigView .bv-home .bv-sec2 + .bv-grid{ margin-top:0 !important; }
+
+  /* ---- 功能卡：卡片间距 16，图→标题 8，标题→副标题 4 ---- */
+  #bigView .bv-frow{ gap:16px !important; padding:0 !important; }
+  #bigView .bv-frow + .bv-sec2{ margin-top:32px !important; }
+  #bigView .bv-frow .bv-fcard{ flex:0 0 176px !important; width:176px !important; }
+  #bigView .bv-frow .bv-fcard .ft{ padding:8px 0 0 !important; }
+  #bigView .bv-frow .bv-fcard .ft b{ margin:0 0 4px !important; }
+
+  /* ---- 新歌列表：4 列，列间距 16（行内左右各 8 → 视觉 32），行高 64 ---- */
+  #bigView .bv-home .bv-grid{ gap:0 16px !important; }
+  #bigView .bv-home .bv-song{ height:64px !important; padding:0 8px !important; gap:12px !important; }
+  #bigView .bv-home .bv-song .mt{ gap:2px !important; }
+
+  /* ---- 新专辑：卡片间距 16，封面→标题 8，标题→作者 4 ---- */
+  #bigView .bv-home .bv-row{ gap:16px !important; padding:0 !important; }
+  #bigView .bv-home .bv-cell{ width:184px !important; }
+  #bigView .bv-home .bv-cell .n{ margin-top:8px !important; }
+  #bigView .bv-home .bv-cell .a{ margin-top:4px !important; }
+
+  /* ---- 列表页：行高 56，左右内边距 12，封面↔文字 12 ---- */
+  #bigView .bv-row[data-i]{ min-height:56px !important; height:56px !important; padding:0 12px !important; gap:12px !important; }
+  #bigView .bv-list{ padding:0 24px 32px !important; }
 </style>
 
 </head>
